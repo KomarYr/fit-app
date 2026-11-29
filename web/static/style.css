@@ -1,0 +1,84 @@
+    :root {
+        color-scheme: light dark;
+        font-family: system-ui, sans-serif;
+    }
+
+    body {
+        margin: 0 auto;
+        max-width: 42rem;
+        padding: 1rem;
+    }
+
+    h1 {
+        font-size: 1.2rem;
+        margin: 0 0 .75rem;
+    }
+
+    .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+        margin-bottom: .75rem;
+        align-items: center;
+    }
+
+    button {
+        font: inherit;
+        padding: .6rem 1rem;
+        border-radius: .5rem;
+        border: 1px solid #8886;
+        cursor: pointer;
+    }
+
+    button:disabled {
+        opacity: .45;
+        cursor: default;
+    }
+
+    #status {
+        font-weight: 600;
+    }
+
+    .card {
+        border: 1px solid #8884;
+        border-radius: .75rem;
+        padding: 1rem;
+        margin-bottom: .75rem;
+    }
+
+    #weight {
+        font-size: 3.5rem;
+        font-weight: 700;
+        line-height: 1;
+    }
+
+    #weight small {
+        font-size: 1.2rem;
+        font-weight: 400;
+    }
+
+    #stable {
+        opacity: .7;
+    }
+
+    #final {
+        margin: 0;
+        white-space: pre-line;
+    }
+
+    #log {
+        background: #8881;
+        border: 1px solid #8884;
+        border-radius: .5rem;
+        padding: .75rem;
+        height: 30vh;
+        overflow: auto;
+        font: .8rem/1.4 ui-monospace, monospace;
+        white-space: pre-wrap;
+        word-break: break-all;
+        margin: 0;
+    }
+
+    .warn {
+        color: #b00020;
+    }
