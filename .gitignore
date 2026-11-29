@@ -1,6 +1,6 @@
 .env
 .env.*
-!env.example
+!.env.example
 
 /bin/
 /dist/
@@ -14,3 +14,5 @@ coverage.out
 data/
 web/static/wasm_exec.js
 .DS_Store
+
+.vscode
