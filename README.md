@@ -6,4 +6,4 @@ Body composition tracker: MiScale S400 readings over web Bluetooth/WASM, a body 
 
 Phase 0: scale protocol spine only.
 
-The CCM implementation is Pion (MIT); see `internal/scale/ccm.LICENSE`.
+The CCM implementation is Pion (MIT); see `internal/scale/LICENSE`.
