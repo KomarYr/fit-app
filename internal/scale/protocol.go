@@ -1,0 +1,56 @@
+package scale
+
+// Service ID
+type ID string
+
+var (
+	// Auth service (0xFE95) characteristic UUIDs
+
+	// "0010"
+	UPNP ID = "0010" // client → device commands
+	// "0019"
+	AVDTP ID = "0019" // bidirectional auth data
+	// "0017"
+	AVCTP ID = "0017"
+
+	// Encrypted command channel (post-login)
+	// "001a"
+	VEND1A ID = "001a" // app → device encrypted
+	// "001b"
+	CMTP ID = "001b" // device → app encrypted
+	// "001c"
+	VEND1C ID = "001c"
+
+	// MiBeacon advertisement service (used by passive scan path, not GATT)
+	MiBeaconServiceUUID = "0000fe95-0000-1000-8000-00805f9b34fb"
+)
+
+var (
+	// Commands written to UPNP (4-byte little-endian opcode)
+	CmdGetInfo = []byte{0xa2, 0x00, 0x00, 0x00}
+	CmdSetKey  = []byte{0x15, 0x00, 0x00, 0x00}
+	CmdLogin   = []byte{0x24, 0x00, 0x00, 0x00}
+	CmdAuth    = []byte{0x13, 0x00, 0x00, 0x00}
+
+	// Framing headers written to AVDTP || 3B Fixed || 1B Type || 2B Frame Count LE ||
+	CmdSendData = []byte{0x00, 0x00, 0x00, 0x03, 0x04, 0x00}
+	CmdSendKey  = []byte{0x00, 0x00, 0x00, 0x0b, 0x01, 0x00}
+	CmdSendInfo = []byte{0x00, 0x00, 0x00, 0x0a, 0x02, 0x00}
+	CmdSendDid  = []byte{0x00, 0x00, 0x00, 0x00, 0x02, 0x00}
+
+	// Receiver requests
+	RcvRdy = []byte{0x00, 0x00, 0x01, 0x01}
+	RcvOk  = []byte{0x00, 0x00, 0x01, 0x00}
+
+	// Auth result codes (on UPNP)
+	CfmRegisterOk  = []byte{0x11, 0x00, 0x00, 0x00}
+	CfmRegisterErr = []byte{0x12, 0x00, 0x00, 0x00}
+	CfmLoginOk     = []byte{0x21, 0x00, 0x00, 0x00}
+	CfmLoginErr    = []byte{0x23, 0x00, 0x00, 0x00}
+	AuthErrors     = [][]byte{
+		{0xe0, 0x00, 0x00, 0x00},
+		{0xe1, 0x00, 0x00, 0x00},
+		{0xe2, 0x00, 0x00, 0x00},
+		{0xe3, 0x00, 0x00, 0x00},
+	}
+)
