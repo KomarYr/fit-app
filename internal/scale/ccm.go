@@ -56,15 +56,16 @@ func (c *ccm) Overhead() int  { return int(c.M) }
 func (c *ccm) MaxLength() int { return maxlen(c.L, c.Overhead()) }
 
 func maxlen(l uint8, tagsize int) int {
+	// l > 8 would shift past the width of uint64.
+	if l > 8 {
+		return math.MaxInt - tagsize
+	}
 	mLen := (uint64(1) << (8 * l)) - 1
-	m64 := uint64(math.MaxInt64) - uint64(tagsize) // #nosec G115 --tagsize is 4..16 from NewCCM
-	if l > 8 || mLen > m64 {
-		mLen = m64 // The maximum length on a 64bit arch
+	// math.MaxInt is MaxInt32 on 32-bit builds and MaxInt64 on 64-bit
+	// builds, so this guard also keeps the final conversion safe.
+	if mLen > uint64(math.MaxInt) {
+		return math.MaxInt - tagsize
 	}
-	if mLen != uint64(int(mLen)) {
-		return math.MaxInt32 - tagsize // We have only 32bit int's
-	}
-
 	return int(mLen)
 }
 
