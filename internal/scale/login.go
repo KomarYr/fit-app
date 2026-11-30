@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"log"
 	"slices"
 	"time"
 )
@@ -126,7 +125,7 @@ func bleLogin(tr Link, token []byte, loginTimeout time.Duration) (*sessionKeys, 
 func pump(ctx context.Context,
 	tr Link,
 	keys *sessionKeys,
-	onEvent func(Reading),
+	out chan<- Reading,
 ) error {
 	var r Reassembler // Once, outside the loop
 	for ctx.Err() == nil {
@@ -135,11 +134,17 @@ func pump(ctx context.Context,
 			continue // quiet: normal while nobody is on the scale
 		}
 		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			return fmt.Errorf("wait CMTP: %w", err)
 		}
 		reply, full := r.Feed(msg)
 		if reply != nil {
 			if err := tr.Write(CMTP, reply); err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
 				return fmt.Errorf("write reply to CMTP %w", err)
 			}
 		}
@@ -149,11 +154,14 @@ func pump(ctx context.Context,
 
 		pt, err := decryptCMTP(keys, full)
 		if err != nil {
-			log.Printf("decrypt CMTP %v", err)
-			continue
+			return fmt.Errorf("decrypt CMTP %v", err)
 		}
 		if rd, ok := toReading(parsePayload(pt), time.Now()); ok {
-			onEvent(rd)
+			select {
+			case out <- rd:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
 		}
 	}
 	return ctx.Err()
