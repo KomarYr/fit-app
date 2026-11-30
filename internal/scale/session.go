@@ -21,7 +21,7 @@ type Session struct {
 
 // Connect authenticates against the scale over link and returns a live
 // Session. The handshake is an implementation detail: callers supply the
-// the credential, not the steps.
+// credential, not the steps.
 func Connect(ctx context.Context, link Link, token []byte) (*Session, error) {
 	keys, err := bleLogin(link, token, loginTimeout)
 	if err != nil {
