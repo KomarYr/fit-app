@@ -23,14 +23,14 @@ func TestDeriveHKDF(t *testing.T) {
 		token   []byte
 		appRand []byte
 		devRand []byte
-		keys    SessionKeys
+		keys    sessionKeys
 	}{
 		{
 			name:    "random",
 			token:   mustHex(t, "0102030405060708090a0b0c"),
 			appRand: mustHex(t, "101112131415161718191a1b1c1d1e1f"),
 			devRand: mustHex(t, "202122232425262728292a2b2c2d2e2f"),
-			keys: SessionKeys{
+			keys: sessionKeys{
 				DevKey: mustHex(t, "13b1bdd213cff480dcb1cb2e06a19756"),
 				AppKey: mustHex(t, "d0eaa58419c2cec8d7bbc7d35eecd3dc"),
 				DevIv:  mustHex(t, "20465160"),
@@ -40,7 +40,7 @@ func TestDeriveHKDF(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			derKeys := DeriveLoginKeys(
+			derKeys := deriveLoginKeys(
 				tc.token,
 				tc.appRand,
 				tc.devRand,
@@ -100,7 +100,7 @@ func TestCMTP(t *testing.T) {
 	cases := []struct {
 		name      string
 		token     []byte
-		keys      *SessionKeys
+		keys      *sessionKeys
 		wire      []byte
 		plaintext []byte
 		device    []byte
@@ -108,7 +108,7 @@ func TestCMTP(t *testing.T) {
 		{
 			name:  "generated data",
 			token: mustHex(t, "0102030405060708090a0b0c"),
-			keys: &SessionKeys{
+			keys: &sessionKeys{
 				DevKey: mustHex(t, "13b1bdd213cff480dcb1cb2e06a19756"),
 				AppKey: mustHex(t, "d0eaa58419c2cec8d7bbc7d35eecd3dc"),
 				DevIv:  mustHex(t, "20465160"),
@@ -122,7 +122,7 @@ func TestCMTP(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			decryptedText, err := DecryptCMTP(tc.keys, tc.wire)
+			decryptedText, err := decryptCMTP(tc.keys, tc.wire)
 			if err != nil {
 				t.Errorf("decryption error: %v", err)
 			}
@@ -131,7 +131,7 @@ func TestCMTP(t *testing.T) {
 				t.Errorf("decrypted text: %x\nmust: %x", decryptedText, tc.plaintext)
 			}
 
-			encryptedText, err := EncryptForDevice(*tc.keys, 5, tc.plaintext)
+			encryptedText, err := encryptForDevice(*tc.keys, 5, tc.plaintext)
 			if err != nil {
 				t.Errorf("encryption error: %v", err)
 			}
@@ -162,16 +162,16 @@ func TestRoundTrip(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			k := DeriveLoginKeys(tc.token, tc.appRand, tc.devRand)
-			swapped := &SessionKeys{
+			k := deriveLoginKeys(tc.token, tc.appRand, tc.devRand)
+			swapped := &sessionKeys{
 				DevKey: k.AppKey,
 				DevIv:  k.AppIv,
 				AppKey: k.DevKey,
 				AppIv:  k.DevIv,
 			}
 
-			wire, _ := EncryptForDevice(*k, 7, tc.plaintext)
-			got, err := DecryptCMTP(swapped, wire)
+			wire, _ := encryptForDevice(*k, 7, tc.plaintext)
+			got, err := decryptCMTP(swapped, wire)
 
 			if err != nil || !bytes.Equal(got, tc.plaintext) {
 				t.Errorf("expected text: %x\ngot: %x", tc.plaintext, got)

@@ -21,8 +21,8 @@ jobs:
 
       - name: Install tools
         run: |
-          go install honnef.co/go/tools/cmd/staticcheck@latest
-          go install github.com/securego/gosec/v2/cmd/gosec@master
+          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
 
       - name: Checks
         run: ./scripts/test_style_checks.sh

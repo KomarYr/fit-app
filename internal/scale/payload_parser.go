@@ -7,27 +7,27 @@ import (
 )
 
 // Either a 'live' frame (weight updating) or 'final' (full body comp dump).
-type ScaleEvent struct {
+type scaleEvent struct {
 	EventType       string
-	WeightKG        float32
+	WeightKg        float32
 	Stable          bool
 	ImpedanceOhm    float32           // final-only
 	ImpedanceLowOhm float32           // final-only
-	ProfileId       int               // final-only
+	ProfileID       int               // final-only
 	Timestamp       int               // final-only (device unix time)
 	BodyComposition map[string]string // final-only
 	RawPlaintext    []byte            // return always
 }
 
 // Parse a decrypted CMTP plaintext into structured fields.
-func ParsePayload(payload []byte) *ScaleEvent {
+func parsePayload(payload []byte) *scaleEvent {
 	/*
 			Format (yunmai.scales.ms104 / S400):
 		        LL 20 CC 00 07 08 PP 00 01 PP 00 SS a0 <ascii_csv>
 		    Live (2 fields): "weight_x10,stable_flag"
 		    Final (32 fields): "0,0,profile,weight_x10,stable,2,unix_ts,0..0,imp_x10,imp_low_x10"
 	*/
-	raw := &ScaleEvent{EventType: "raw", RawPlaintext: payload}
+	raw := &scaleEvent{EventType: "raw", RawPlaintext: payload}
 
 	index := bytes.IndexByte(payload, byte(0xA0))
 	if index < 0 {
@@ -42,9 +42,9 @@ func ParsePayload(payload []byte) *ScaleEvent {
 		if !ok {
 			return raw
 		}
-		return &ScaleEvent{
+		return &scaleEvent{
 			EventType:    "live",
-			WeightKG:     float32(w) / 10,
+			WeightKg:     float32(w) / 10,
 			Stable:       parts[1] == "1",
 			RawPlaintext: payload,
 		}
@@ -59,10 +59,10 @@ func ParsePayload(payload []byte) *ScaleEvent {
 		id, _ := toInt(parts[2])
 		timestamp, _ := toInt(parts[6])
 
-		return &ScaleEvent{
+		return &scaleEvent{
 			EventType:       "final",
-			ProfileId:       id,
-			WeightKG:        float32(w) / 10,
+			ProfileID:       id,
+			WeightKg:        float32(w) / 10,
 			Stable:          parts[4] == "1",
 			Timestamp:       timestamp,
 			ImpedanceOhm:    float32(imp) / 10,
@@ -71,7 +71,7 @@ func ParsePayload(payload []byte) *ScaleEvent {
 		}
 	}
 
-	return &ScaleEvent{
+	return &scaleEvent{
 		EventType:    "raw",
 		RawPlaintext: payload,
 	}

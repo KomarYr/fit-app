@@ -9,17 +9,17 @@ import (
 	"slices"
 )
 
-type SessionKeys struct {
+type sessionKeys struct {
 	DevKey []byte // 16B - device → app encryption key
 	AppKey []byte // 16B - app → device encryption key
 	DevIv  []byte // 4B
 	AppIv  []byte // 4B
 }
 
-func DeriveLoginKeys(token, app_rand, dev_rand []byte) *SessionKeys {
+func deriveLoginKeys(token, app_rand, dev_rand []byte) *sessionKeys {
 	result := hkdfSHA256(token, slices.Concat(app_rand, dev_rand), []byte("mible-login-info"), 64)
 
-	return &SessionKeys{
+	return &sessionKeys{
 		DevKey: result[0:16],
 		AppKey: result[16:32],
 		DevIv:  result[32:36],
@@ -45,7 +45,7 @@ func hkdfSHA256(ikm, salt, info []byte, n int) []byte {
 	return out[:n]
 }
 
-func DecryptCMTP(keys *SessionKeys, wire []byte) ([]byte, error) {
+func decryptCMTP(keys *sessionKeys, wire []byte) ([]byte, error) {
 	// Decrypt a CMTP message from the device.
 
 	// iter(2) + at least tag(4)
@@ -82,7 +82,7 @@ func DecryptCMTP(keys *SessionKeys, wire []byte) ([]byte, error) {
 }
 
 // Encrypt a plaintext command for sending to device.
-func EncryptForDevice(keys SessionKeys, iterCounter int, plaintext []byte) ([]byte, error) {
+func encryptForDevice(keys sessionKeys, iterCounter int, plaintext []byte) ([]byte, error) {
 	// iter(2B little-endian)
 	if iterCounter < 0 || iterCounter > 0xffff {
 		return nil, fmt.Errorf("iterCounter must be 0...65535, got %d", iterCounter)
@@ -119,14 +119,14 @@ func EncryptForDevice(keys SessionKeys, iterCounter int, plaintext []byte) ([]by
 	return cipher.Seal(result, nonce, plaintext, nil), nil
 }
 
-func (keys *SessionKeys) VerifyRemote(devRand, appRand, remoteInfo []byte) bool {
+func (keys *sessionKeys) verifyRemote(devRand, appRand, remoteInfo []byte) bool {
 	msg := slices.Concat(devRand, appRand)
 	expectedRemote := hmacSHA256(keys.DevKey, msg)
 
 	return slices.Equal(remoteInfo, expectedRemote)
 }
 
-func (keys *SessionKeys) OurInfo(appRand, devRand []byte) []byte {
+func (keys *sessionKeys) ourInfo(appRand, devRand []byte) []byte {
 	msg := slices.Concat(appRand, devRand)
 	return hmacSHA256(keys.AppKey, msg)
 }
