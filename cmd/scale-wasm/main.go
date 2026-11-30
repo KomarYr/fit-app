@@ -121,11 +121,11 @@ func start(args []js.Value) any {
 		defer session.Close()
 		onStatus.Invoke("login ok")
 
-		err = session.Stream(func(rd scale.Reading) {
+		for rd := range session.Readings() {
 			onEvent.Invoke(eventToMap(rd))
-		})
-		switch {
-		case errors.Is(err, context.Canceled):
+		}
+		switch err := session.Err(); {
+		case err == nil, errors.Is(err, context.Canceled):
 			onStatus.Invoke("stopped")
 		default:
 			onStatus.Invoke("error pump: " + err.Error())
