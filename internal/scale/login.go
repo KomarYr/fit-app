@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-type Transport interface {
+type Link interface {
 	Write(id ID, data []byte) error
 	Wait(id ID, d time.Duration) ([]byte, error)
 }
@@ -20,7 +20,7 @@ const (
 	delay  time.Duration = 50 * time.Millisecond
 )
 
-func BlLogin(tr Transport, token []byte, loginTimeout time.Duration) (*SessionKeys, error) {
+func bleLogin(tr Link, token []byte, loginTimeout time.Duration) (*sessionKeys, error) {
 	if len(token) != 12 {
 		return nil, fmt.Errorf("token must be 12 bytes")
 	}
@@ -45,7 +45,6 @@ func BlLogin(tr Transport, token []byte, loginTimeout time.Duration) (*SessionKe
 	if err != nil {
 		return nil, fmt.Errorf("generate appRand: %w", err)
 	}
-	//log.Printf("app rand=%# x", appRand) //for debug
 
 	if !slices.Equal(rdy, RcvRdy) {
 		return nil, fmt.Errorf("expected RcvRdy after CmdSendKey, got %x", rdy)
@@ -81,16 +80,14 @@ func BlLogin(tr Transport, token []byte, loginTimeout time.Duration) (*SessionKe
 		return nil, fmt.Errorf("remote info len must 32, got %d", len(remoteInfo))
 	}
 
-	//log.Printf("Device Rand key=%x, remoteInfo=%x", devRand, remoteInfo) // for debug
-
 	// Derived login HMAC hash keys
-	keys := DeriveLoginKeys(token, appRand, devRand)
-	if equal := keys.VerifyRemote(devRand, appRand, remoteInfo); !equal {
+	keys := deriveLoginKeys(token, appRand, devRand)
+	if equal := keys.verifyRemote(devRand, appRand, remoteInfo); !equal {
 		return nil, fmt.Errorf("HMAC mismatch — token is wrong or has rotated")
 	}
 
 	// Encrypt our info
-	ourInfo := keys.OurInfo(appRand, devRand)
+	ourInfo := keys.ourInfo(appRand, devRand)
 
 	if err = tr.Write(AVDTP, CmdSendInfo); err != nil {
 		return nil, fmt.Errorf("write CmdSendInfo: %w", err)
@@ -122,13 +119,15 @@ func BlLogin(tr Transport, token []byte, loginTimeout time.Duration) (*SessionKe
 	if !slices.Equal(result, CfmLoginOk) {
 		return nil, fmt.Errorf("receive auth code: %# x, must: %# x", result, CfmLoginOk)
 	}
-	log.Print("Successful logged")
 
 	return keys, nil
 }
 
-func Pump(ctx context.Context, tr Transport, keys *SessionKeys,
-	onEvent func(*ScaleEvent)) error {
+func pump(ctx context.Context,
+	tr Link,
+	keys *sessionKeys,
+	onEvent func(Reading),
+) error {
 	var r Reassembler // Once, outside the loop
 	for ctx.Err() == nil {
 		msg, err := tr.Wait(CMTP, time.Second)
@@ -148,19 +147,20 @@ func Pump(ctx context.Context, tr Transport, keys *SessionKeys,
 			continue
 		}
 
-		pt, err := DecryptCMTP(keys, full)
+		pt, err := decryptCMTP(keys, full)
 		if err != nil {
 			log.Printf("decrypt CMTP %v", err)
 			continue
 		}
-		ev := ParsePayload(pt)
-		onEvent(ev)
+		if rd, ok := toReading(parsePayload(pt), time.Now()); ok {
+			onEvent(rd)
+		}
 	}
 	return ctx.Err()
 
 }
 
-func receiveMultiframe(tr Transport, id ID, d time.Duration) ([]byte, error) {
+func receiveMultiframe(tr Link, id ID, d time.Duration) ([]byte, error) {
 	first, err := tr.Wait(id, d)
 	if err != nil {
 		return nil, fmt.Errorf("wait for receive multiframe error: %w", err)
@@ -193,7 +193,7 @@ func receiveMultiframe(tr Transport, id ID, d time.Duration) ([]byte, error) {
 	return buf, nil
 }
 
-func writeParcel(tr Transport, id ID, data []byte, chunkSize int, delay time.Duration) error {
+func writeParcel(tr Link, id ID, data []byte, chunkSize int, delay time.Duration) error {
 	for i := 0; i < len(data); i += chunkSize {
 		end := min(i+chunkSize, len(data))
 		chunk := data[i:end]

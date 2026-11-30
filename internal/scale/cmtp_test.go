@@ -24,7 +24,7 @@ func TestFeed(t *testing.T) {
 		frame1    []byte
 		frame2    []byte
 		plaintext []byte
-		keys      *SessionKeys
+		keys      *sessionKeys
 	}{
 		{
 			name:      "synthetic keys",
@@ -32,7 +32,7 @@ func TestFeed(t *testing.T) {
 			frame1:    slices.Concat([]byte{0x01, 0x00}, end1),
 			frame2:    slices.Concat([]byte{0x02, 0x00}, end2),
 			plaintext: MustHex(t, "0a2001000708010001010000a03738392c31"),
-			keys: &SessionKeys{
+			keys: &sessionKeys{
 				DevKey: MustHex(t, "13b1bdd213cff480dcb1cb2e06a19756"),
 				AppKey: MustHex(t, "d0eaa58419c2cec8d7bbc7d35eecd3dc"),
 				DevIv:  MustHex(t, "20465160"),
@@ -54,7 +54,7 @@ func TestFeed(t *testing.T) {
 			if !slices.Equal(RcvOk, rep) {
 				t.Errorf("expect reply: %# x, got: %# x\ngot full: %x", RcvRdy, rep, fu)
 			}
-			decrypted, err := DecryptCMTP(tc.keys, fu)
+			decrypted, err := decryptCMTP(tc.keys, fu)
 			if err != nil {
 				t.Fatalf("decryption error %v", err)
 			}

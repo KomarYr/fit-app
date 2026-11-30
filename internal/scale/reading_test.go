@@ -10,13 +10,13 @@ func TestToReading(t *testing.T) {
 
 	cases := []struct {
 		name   string
-		ev     *ScaleEvent
+		ev     *scaleEvent
 		result Reading
 		ok     bool
 	}{
 		{
 			name: "live",
-			ev:   &ScaleEvent{EventType: "live", WeightKG: 78.9, Stable: true},
+			ev:   &scaleEvent{EventType: "live", WeightKg: 78.9, Stable: true},
 			result: Reading{
 				Kind:     KindLive,
 				WeightKg: 78.9,
@@ -27,13 +27,13 @@ func TestToReading(t *testing.T) {
 		},
 		{
 			name: "final",
-			ev: &ScaleEvent{
+			ev: &scaleEvent{
 				EventType:       "final",
-				WeightKG:        78.9,
+				WeightKg:        78.9,
 				Stable:          true,
 				ImpedanceOhm:    500.3,
 				ImpedanceLowOhm: 250.1,
-				ProfileId:       1,
+				ProfileID:       1,
 				Timestamp:       1_700_000_000,
 			},
 			result: Reading{
@@ -49,11 +49,11 @@ func TestToReading(t *testing.T) {
 		},
 		{
 			name: "raw is not a reading",
-			ev:   &ScaleEvent{EventType: "raw"},
+			ev:   &scaleEvent{EventType: "raw"},
 		},
 		{
 			name: "empty scale event",
-			ev:   &ScaleEvent{},
+			ev:   &scaleEvent{},
 		},
 	}
 

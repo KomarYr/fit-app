@@ -26,22 +26,22 @@ type Reading struct {
 
 // toReading maps a parsed event onto the public type.
 // ok is false for raw events, which are not readings.
-func toReading(ev *ScaleEvent, now time.Time) (Reading, bool) {
+func toReading(ev *scaleEvent, now time.Time) (Reading, bool) {
 	switch ev.EventType {
 	case "live":
 		return Reading{
 			Kind:     KindLive,
-			WeightKg: toTenth(ev.WeightKG),
+			WeightKg: toTenth(ev.WeightKg),
 			Stable:   ev.Stable,
 			At:       now,
 		}, true
 	case "final":
 		return Reading{
 			Kind:            KindFinal,
-			WeightKg:        toTenth(ev.WeightKG),
+			WeightKg:        toTenth(ev.WeightKg),
 			ImpedanceOhm:    toTenth(ev.ImpedanceOhm),
 			ImpedanceLowOhm: toTenth(ev.ImpedanceLowOhm),
-			ProfileID:       ev.ProfileId,
+			ProfileID:       ev.ProfileID,
 			Stable:          ev.Stable,
 			At:              time.Unix(int64(ev.Timestamp), 0),
 		}, true
