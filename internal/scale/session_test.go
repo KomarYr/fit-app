@@ -3,6 +3,8 @@ package scale
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -22,35 +24,6 @@ func (r *recordingLink) Wait(id ID, d time.Duration) ([]byte, error) {
 	return nil, ErrTimeout
 }
 
-// silentLink times out forever, so the pump loops until its context ends.
-type silentLink struct{}
-
-func (silentLink) Write(ID, []byte) error { return nil }
-func (silentLink) Wait(ID, time.Duration) ([]byte, error) {
-	time.Sleep(time.Millisecond)
-	return nil, ErrTimeout
-}
-
-// failingLink breaks the first CMTP wait.
-type failingLink struct{ err error }
-
-func (failingLink) Write(ID, []byte) error                   { return nil }
-func (f failingLink) Wait(ID, time.Duration) ([]byte, error) { return nil, f.err }
-
-func newTestSession(link Link) *Session {
-	ctx, cancel := context.WithCancel(context.Background())
-	s := &Session{
-		link:     link,
-		keys:     &sessionKeys{},
-		ctx:      ctx,
-		cancel:   cancel,
-		readings: make(chan Reading),
-		done:     make(chan struct{}),
-	}
-	go s.run()
-	return s
-}
-
 func TestConnectRejectBadTokenBeforeWriting(t *testing.T) {
 	link := &recordingLink{}
 
@@ -63,9 +36,56 @@ func TestConnectRejectBadTokenBeforeWriting(t *testing.T) {
 	}
 }
 
+func TestConnectRejectWrongToken(t *testing.T) {
+	dev := newFakeScale()
+
+	_, err := Connect(context.Background(), dev, slices.Repeat([]byte{2}, 12))
+	if err == nil || !strings.Contains(err.Error(), "token is wrong") {
+		t.Fatalf("Connect() error =%v, want a rejected token", err)
+	}
+}
+
+func TestConnectServesReadings(t *testing.T) {
+	dev := newFakeScale()
+	s, err := Connect(context.Background(), dev, dev.token)
+	if err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	defer s.Close()
+
+	dev.sendReading(t, "789,1")
+	live := nextReading(t, s)
+	if live.Kind != KindLive || live.WeightKg != 78.9 || !live.Stable {
+		t.Fatalf("live reading = %+v", live)
+	}
+
+	dev.sendReading(t, "0,0,1,789,1,2,1759500000,0,0,0,0,4570,4120")
+	final := nextReading(t, s)
+	if final.Kind != KindFinal || final.WeightKg != 78.9 || !final.Stable {
+		t.Fatalf("final reading = %+v", final)
+	}
+	if final.ImpedanceOhm != 457 || final.ImpedanceLowOhm != 412 || final.ProfileID != 1 {
+		t.Fatalf("final body composition = %+v", final)
+	}
+	if got := final.At.Unix(); got != 1759500000 {
+		t.Fatalf("final timestamp = %d, want 1759500000", got)
+	}
+
+	s.Close()
+	if err := s.Err(); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Err() = %v, want context.Canceled", err)
+	}
+}
+
 func TestReadingsClosesWithPumpError(t *testing.T) {
 	boom := errors.New("boom")
-	s := newTestSession(failingLink{err: boom})
+	dev := newFakeScale()
+	dev.failCMTP = boom
+
+	s, err := Connect(context.Background(), dev, dev.token)
+	if err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
 
 	for range s.Readings() {
 	}
@@ -76,7 +96,11 @@ func TestReadingsClosesWithPumpError(t *testing.T) {
 }
 
 func TestCloseEndsReadings(t *testing.T) {
-	s := newTestSession(silentLink{})
+	dev := newFakeScale()
+	s, err := Connect(context.Background(), dev, dev.token)
+	if err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
 
 	closed := make(chan struct{})
 	go func() {
@@ -95,5 +119,20 @@ func TestCloseEndsReadings(t *testing.T) {
 
 	if err := s.Err(); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Err() = %v, want context.Canceled", err)
+	}
+}
+
+func nextReading(t *testing.T, s *Session) Reading {
+	t.Helper()
+
+	select {
+	case rd, ok := <-s.Readings():
+		if !ok {
+			t.Fatalf("Readings closed early: %v", s.Err())
+		}
+		return rd
+	case <-time.After(time.Second):
+		t.Fatalf("timed out waiting for a reading")
+		return Reading{}
 	}
 }
