@@ -43,16 +43,16 @@ func TestFeed(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			r := Reassembler{}
+			r := reassembler{}
 			reply, full := r.Feed(tc.header)
-			if !slices.Equal(reply, RcvRdy) || full != nil {
-				t.Errorf("expect reply: %# x, got: %# x\nexpect full: %#v, got: %#v", RcvRdy, reply, []byte(nil), full)
+			if !slices.Equal(reply, rcvRdy) || full != nil {
+				t.Errorf("expect reply: %# x, got: %# x\nexpect full: %#v, got: %#v", rcvRdy, reply, []byte(nil), full)
 			}
 			r.Feed(tc.frame1)
 			rep, fu := r.Feed(tc.frame2)
 			//fmt.Printf("%x\n", fu)
-			if !slices.Equal(RcvOk, rep) {
-				t.Errorf("expect reply: %# x, got: %# x\ngot full: %x", RcvRdy, rep, fu)
+			if !slices.Equal(rcvOk, rep) {
+				t.Errorf("expect reply: %# x, got: %# x\ngot full: %x", rcvRdy, rep, fu)
 			}
 			decrypted, err := decryptCMTP(tc.keys, fu)
 			if err != nil {

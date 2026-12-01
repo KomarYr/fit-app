@@ -69,7 +69,7 @@ func decryptCMTP(keys *sessionKeys, wire []byte) ([]byte, error) {
 		return nil, fmt.Errorf("create cipher block error: %w", err)
 	}
 
-	cipher, err := NewCCM(block, 4, 12)
+	cipher, err := newCCM(block, 4, 12)
 	if err != nil {
 		return nil, fmt.Errorf("CCM cipher error: %w", err)
 	}
@@ -107,7 +107,7 @@ func encryptForDevice(keys sessionKeys, iterCounter int, plaintext []byte) ([]by
 		return nil, fmt.Errorf("create cipher block error: %w", err)
 	}
 
-	cipher, err := NewCCM(block, 4, 12)
+	cipher, err := newCCM(block, 4, 12)
 	if err != nil {
 		return nil, fmt.Errorf("CCM cipher error: %w", err)
 	}
