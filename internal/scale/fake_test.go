@@ -37,7 +37,8 @@ type fakeScale struct {
 	cmtpFrames  [][]byte
 	cmtpDone    chan struct{}
 	iter        int
-	failCMTP    error
+	failWrite   error // the device refuses writes
+	corrupt     bool  // tamper with the next reading
 }
 
 func newFakeScale() *fakeScale {
@@ -59,9 +60,13 @@ func (fs *fakeScale) Write(id ID, data []byte) error {
 	fs.mu.Lock()
 	defer fs.mu.Unlock()
 
+	if fs.failWrite != nil {
+		return fs.failWrite
+	}
+
 	switch id {
 	case UPNP:
-		if slices.Equal(data, CmdLogin) {
+		if slices.Equal(data, cmdLogin) {
 			return nil
 		}
 	case AVDTP:
@@ -74,13 +79,8 @@ func (fs *fakeScale) Write(id ID, data []byte) error {
 
 func (fs *fakeScale) Wait(id ID, d time.Duration) ([]byte, error) {
 	fs.mu.Lock()
-	fail := fs.failCMTP
 	box := fs.inbox[id]
 	fs.mu.Unlock()
-
-	if id == CMTP && fail != nil {
-		return nil, fail
-	}
 
 	// Answer quickly even when the caller asked for a full second: a test
 	// that closes a quiet pump should not have to wait out the timeout.
@@ -97,21 +97,21 @@ func (fs *fakeScale) Wait(id ID, d time.Duration) ([]byte, error) {
 
 func (fs *fakeScale) writeAVDTP(data []byte) error {
 	switch {
-	case slices.Equal(data, CmdSendKey): // appRand comes next
+	case slices.Equal(data, cmdSendKey): // appRand comes next
 		fs.startParcel(1)
-		fs.send(AVDTP, RcvRdy)
+		fs.send(AVDTP, rcvRdy)
 		return nil
-	case slices.Equal(data, CmdSendInfo): // ourInfo comes next
+	case slices.Equal(data, cmdSendInfo): // ourInfo comes next
 		fs.startParcel(2)
-		fs.send(AVDTP, RcvRdy)
+		fs.send(AVDTP, rcvRdy)
 		return nil
 	case fs.mode == fakeParcel:
 		return fs.receiveParcel(data)
-	case slices.Equal(data, RcvRdy):
+	case slices.Equal(data, rcvRdy):
 		fs.send(AVDTP, numbered(fs.avdtpFrames)...)
 		fs.avdtpFrames = nil
 		return nil
-	case slices.Equal(data, RcvOk):
+	case slices.Equal(data, rcvOk):
 		fs.nextMultiframe()
 		return nil
 	}
@@ -147,7 +147,7 @@ func (fs *fakeScale) receiveParcel(data []byte) error {
 		fs.queueMultiframe(
 			hmacSHA256(fs.keys.DevKey, slices.Concat(fs.devRand, fs.appRand)),
 		)
-		fs.send(AVDTP, RcvOk)
+		fs.send(AVDTP, rcvOk)
 		fs.nextMultiframe()
 		return nil
 	}
@@ -157,8 +157,8 @@ func (fs *fakeScale) receiveParcel(data []byte) error {
 	if !slices.Equal(parcel, want) {
 		return fmt.Errorf("fake scale: app info HMAC mismatch")
 	}
-	fs.send(AVDTP, RcvOk)
-	fs.send(UPNP, CfmLoginOk)
+	fs.send(AVDTP, rcvOk)
+	fs.send(UPNP, cfmLoginOk)
 	return nil
 }
 
@@ -180,11 +180,11 @@ func (fs *fakeScale) nextMultiframe() {
 
 func (fs *fakeScale) writeCMTP(data []byte) error {
 	switch {
-	case slices.Equal(data, RcvRdy):
+	case slices.Equal(data, rcvRdy):
 		fs.send(CMTP, numbered(fs.cmtpFrames)...)
 		fs.cmtpFrames = nil
 		return nil
-	case slices.Equal(data, RcvOk):
+	case slices.Equal(data, rcvOk):
 		if fs.cmtpDone != nil {
 			close(fs.cmtpDone)
 			fs.cmtpDone = nil
@@ -209,6 +209,9 @@ func (fs *fakeScale) sendReading(t *testing.T, csv string) {
 		t.Fatalf("fake scale: encrypt reading: %v", err)
 	}
 	fs.iter++
+	if fs.corrupt {
+		wire[len(wire)-1] ^= 0xff // break the tag, not the length
+	}
 
 	frames := chunk(wire, chSize)
 	done := make(chan struct{})

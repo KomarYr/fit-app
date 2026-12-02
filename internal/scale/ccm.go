@@ -19,23 +19,14 @@ type ccm struct {
 
 const ccmBlockSize = 16
 
-// CCM is a block cipher in Counter with CBC-MAC mode.
-// Providing authenticated encryption with associated data via the cipher.AEAD interface.
-type CCM interface {
-	cipher.AEAD
-	// MaxLength returns the maximum length of plaintext in calls to Seal.
-	// The maximum length of ciphertext in calls to Open is MaxLength()+Overhead().
-	// The maximum length is related to CCM's `L` parameter (15-noncesize) and
-	// is 1<<(8*L) - 1 (but also limited by the maximum size of an int).
-	MaxLength() int
-}
-
-// NewCCM returns the given 128-bit block cipher wrapped in CCM.
+// newCCM returns the given 128-bit block cipher wrapped in CCM, a block
+// cipher in Counter with CBC-MAC mode providing authenticated encryption
+// with associated data via the cipher.AEAD interface.
 // The tagsize must be an even integer between 4 and 16 inclusive
 // and is used as CCM's `M` parameter.
 // The noncesize must be an integer between 7 and 13 inclusive,
 // 15-noncesize is used as CCM's `L` parameter.
-func NewCCM(b cipher.Block, tagsize, noncesize int) (CCM, error) {
+func newCCM(b cipher.Block, tagsize, noncesize int) (*ccm, error) {
 	if b.BlockSize() != ccmBlockSize {
 		return nil, dtlserrors.ErrCCMInvalidBlockSize
 	}
@@ -67,20 +58,6 @@ func maxlen(l uint8, tagsize int) int {
 		return math.MaxInt - tagsize
 	}
 	return int(mLen)
-}
-
-// MaxNonceLength returns the maximum nonce length for a given plaintext length.
-// A return value <= 0 indicates that plaintext length is too large for
-// any nonce length.
-func MaxNonceLength(pdatalen int) int {
-	const tagsize = 16
-	for L := 2; L <= 8; L++ {
-		if maxlen(uint8(L), tagsize) >= pdatalen {
-			return 15 - L
-		}
-	}
-
-	return 0
 }
 
 func (c *ccm) cbcRound(mac, data []byte) {

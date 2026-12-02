@@ -77,21 +77,33 @@ func TestConnectServesReadings(t *testing.T) {
 	}
 }
 
-func TestReadingsClosesWithPumpError(t *testing.T) {
-	boom := errors.New("boom")
+func TestReadingsClosesOnCorruptFrame(t *testing.T) {
 	dev := newFakeScale()
-	dev.failCMTP = boom
 
 	s, err := Connect(context.Background(), dev, dev.token)
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
 	}
 
+	dev.corrupt = true
+	dev.sendReading(t, "789,1")
+
 	for range s.Readings() {
 	}
 
-	if err := s.Err(); !errors.Is(err, boom) {
-		t.Fatalf("Err() = %v, want %v", err, boom)
+	if err := s.Err(); err == nil || !strings.Contains(err.Error(), "decrypt CMTP") {
+		t.Fatalf("Err() = %v, want a decrypt error", err)
+	}
+}
+
+func TestConnectFailsWhenDeviceRejectsWrite(t *testing.T) {
+	boom := errors.New("gatt: write rejected")
+	dev := newFakeScale()
+	dev.failWrite = boom
+
+	_, err := Connect(context.Background(), dev, dev.token)
+	if !errors.Is(err, boom) {
+		t.Fatalf("Connect() error = %v, want %v", err, boom)
 	}
 }
 

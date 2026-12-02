@@ -25,11 +25,11 @@ func bleLogin(tr Link, token []byte, loginTimeout time.Duration) (*sessionKeys, 
 	}
 
 	// Send CMD Login + random key
-	err := tr.Write(UPNP, CmdLogin)
+	err := tr.Write(UPNP, cmdLogin)
 	if err != nil {
 		return nil, fmt.Errorf("write CmdLogin: %w", err)
 	}
-	err = tr.Write(AVDTP, CmdSendKey)
+	err = tr.Write(AVDTP, cmdSendKey)
 	if err != nil {
 		return nil, fmt.Errorf("write CmdSendKey: %w", err)
 	}
@@ -45,7 +45,7 @@ func bleLogin(tr Link, token []byte, loginTimeout time.Duration) (*sessionKeys, 
 		return nil, fmt.Errorf("generate appRand: %w", err)
 	}
 
-	if !slices.Equal(rdy, RcvRdy) {
+	if !slices.Equal(rdy, rcvRdy) {
 		return nil, fmt.Errorf("expected RcvRdy after CmdSendKey, got %x", rdy)
 	}
 
@@ -58,7 +58,7 @@ func bleLogin(tr Link, token []byte, loginTimeout time.Duration) (*sessionKeys, 
 	if err != nil {
 		return nil, fmt.Errorf("wait after send appRand parcel: %w", err)
 	}
-	if !slices.Equal(ok, RcvOk) {
+	if !slices.Equal(ok, rcvOk) {
 		return nil, fmt.Errorf("expected RcvOk, got %x", ok)
 	}
 
@@ -88,7 +88,7 @@ func bleLogin(tr Link, token []byte, loginTimeout time.Duration) (*sessionKeys, 
 	// Encrypt our info
 	ourInfo := keys.ourInfo(appRand, devRand)
 
-	if err = tr.Write(AVDTP, CmdSendInfo); err != nil {
+	if err = tr.Write(AVDTP, cmdSendInfo); err != nil {
 		return nil, fmt.Errorf("write CmdSendInfo: %w", err)
 	}
 
@@ -96,8 +96,8 @@ func bleLogin(tr Link, token []byte, loginTimeout time.Duration) (*sessionKeys, 
 	if err != nil {
 		return nil, fmt.Errorf("wait after CmdSendIfo: %w", err)
 	}
-	if !slices.Equal(rdy, RcvRdy) {
-		return nil, fmt.Errorf("must: %# x, got: %# x", RcvRdy, rdy)
+	if !slices.Equal(rdy, rcvRdy) {
+		return nil, fmt.Errorf("must: %# x, got: %# x", rcvRdy, rdy)
 	}
 
 	if err = writeParcel(tr, AVDTP, ourInfo, chSize, delay); err != nil {
@@ -107,16 +107,16 @@ func bleLogin(tr Link, token []byte, loginTimeout time.Duration) (*sessionKeys, 
 	if err != nil {
 		return nil, fmt.Errorf("wait RcvOk: %w", err)
 	}
-	if !slices.Equal(ok, RcvOk) {
-		return nil, fmt.Errorf("expect: %# x, got %# x", RcvOk, ok)
+	if !slices.Equal(ok, rcvOk) {
+		return nil, fmt.Errorf("expect: %# x, got %# x", rcvOk, ok)
 	}
 
 	result, err := tr.Wait(UPNP, loginTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("wait result: %w", err)
 	}
-	if !slices.Equal(result, CfmLoginOk) {
-		return nil, fmt.Errorf("receive auth code: %# x, must: %# x", result, CfmLoginOk)
+	if !slices.Equal(result, cfmLoginOk) {
+		return nil, fmt.Errorf("receive auth code: %# x, must: %# x", result, cfmLoginOk)
 	}
 
 	return keys, nil
@@ -127,7 +127,7 @@ func pump(ctx context.Context,
 	keys *sessionKeys,
 	out chan<- Reading,
 ) error {
-	var r Reassembler // Once, outside the loop
+	var r reassembler // Once, outside the loop
 	for ctx.Err() == nil {
 		msg, err := tr.Wait(CMTP, time.Second)
 		if errors.Is(err, ErrTimeout) {
@@ -179,7 +179,7 @@ func receiveMultiframe(tr Link, id ID, d time.Duration) ([]byte, error) {
 
 	expected := uint16(first[4]) | (uint16(first[5]) << 8)
 
-	if err := tr.Write(AVDTP, RcvRdy); err != nil {
+	if err := tr.Write(AVDTP, rcvRdy); err != nil {
 		return nil, fmt.Errorf("multiframe write RcvRdy to AVDTP fail: %w", err)
 	}
 
@@ -194,7 +194,7 @@ func receiveMultiframe(tr Link, id ID, d time.Duration) ([]byte, error) {
 		}
 		buf = append(buf, frame[2:]...)
 	}
-	if err = tr.Write(AVDTP, RcvOk); err != nil {
+	if err = tr.Write(AVDTP, rcvOk); err != nil {
 		return nil, fmt.Errorf("multiframe write RcvOk to AVDTP fail: %w", err)
 	}
 
