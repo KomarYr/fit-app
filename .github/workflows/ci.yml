@@ -26,4 +26,7 @@ jobs:
 
       - name: Checks
         run: ./scripts/test_style_checks.sh
+
+      - name: Build image
+        run: docker build --platform linux/amd64 -t fit-web:ci .
           

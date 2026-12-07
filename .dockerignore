@@ -1,0 +1,21 @@
+# Never send Git history or the local environment to the builder.
+.git
+.github
+.gitignore
+.env
+.env.*
+
+# Build, test, and runtime artifacts are not inputs to the binary.
+bin/
+dist/
+data/
+test/
+*.test
+*.out
+*.log
+coverage.out
+*.wasm
+
+# Editor and OS noise.
+.vscode
+.DS_Store
