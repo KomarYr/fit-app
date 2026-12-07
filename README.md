@@ -4,6 +4,14 @@ Body composition tracker: MiScale S400 readings over web Bluetooth/WASM, a body 
 
 ## Stage status
 
-Phase 0: scale protocol spine only.
+Phase 1: scale protocol spine (done).
+Phase 2: web skeleton in progress — one binary, one page, then a container.
 
-The CCM implementation is Pion (MIT); see `internal/scale/LICENSE`.
+## Run it
+
+    go run ./cmd/web
+    curl -i localhost:3030/healthz
+
+The binary reads `PORT` and `APP_ORIGIN` from the environment and fails fast
+on anything invalid. `.env.example` documents the local values; the binary
+never loads that file itself.
