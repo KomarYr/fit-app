@@ -15,7 +15,7 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath -ldflags="-s -w" -o /out/web ./cmd/web
 
-    # Runtime: one static binary, a non-root user, no shell, no package manager.
+# Runtime: one static binary, a non-root user, no shell, no package manager.
 FROM gcr.io/distroless/static-debian12:nonroot
 
 COPY --from=build /out/web /web
