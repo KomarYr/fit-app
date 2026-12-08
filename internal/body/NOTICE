@@ -1,0 +1,20 @@
+Body-composition formulas
+=========================
+
+The formulas in composition_calc.go are a Go port of:
+
+  xiaomi-s400-live/xiaomi_s400_live/body.py
+  https://github.com/nokistin/xiaomi-s400-live
+  Apache License 2.0
+
+body.py states it was ported from:
+
+  mnm-matin/miscale
+  https://github.com/mnm-matin/miscale
+  MIT, per the body.py header (the upstream repository has no LICENSE file)
+
+The formulas are empirically reverse-engineered approximations of what the
+Xiaomi Mi Home app shows. They are not medical measurements or medical advice.
+
+The Go implementation in this directory was written for this project and is
+covered by the project's license.
