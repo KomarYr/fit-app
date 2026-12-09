@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -13,8 +14,9 @@ import (
 // It holds no secrets today. When the database lands, DATABASE_URL joins it,
 // and this type must never be logged or rendered.
 type Config struct {
-	Port      int
-	AppOrigin string
+	Port        int
+	AppOrigin   string
+	DatabaseURL string
 }
 
 const (
@@ -39,7 +41,11 @@ func Parse(env map[string]string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	return Config{Port: port, AppOrigin: appOrigin}, nil
+	databaseURL, err := parseDatabaseURL(env["DATABASE_URL"])
+	if err != nil {
+		return Config{}, err
+	}
+	return Config{Port: port, AppOrigin: appOrigin, DatabaseURL: databaseURL}, nil
 }
 
 func parsePort(raw string) (int, error) {
@@ -68,6 +74,26 @@ func parseOrigin(raw string) (string, error) {
 		return "", fmt.Errorf("APP_ORIGIN must not include a query or fragment, got %q", raw)
 	}
 	return u.Scheme + "://" + u.Host, nil
+}
+
+// parseDatabaseURL validates the shape of a Postgres connection URL. It never
+// includes raw in an error: raw may contain the database password, and these
+// errors are written to the log by main.
+func parseDatabaseURL(raw string) (string, error) {
+	if raw == "" {
+		return "", errors.New("DATABASE_URL is required")
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", errors.New("DATABASE_URL must be a postgres:// or postgresql:// URL with a host")
+	}
+	if u.Scheme != "postgres" && u.Scheme != "postgresql" {
+		return "", errors.New("DATABASE_URL must use postgres:// or postgresql://")
+	}
+	if u.Host == "" {
+		return "", errors.New("DATABASE_URL must include a host")
+	}
+	return raw, nil
 }
 
 func valueOrDefault(env map[string]string, name, fallback string) string {
