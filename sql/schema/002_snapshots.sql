@@ -6,7 +6,7 @@ CREATE TABLE snapshots (
     impedance_ohm     numeric(5,1) CHECK (impedance_ohm > 0 AND impedance_ohm <= 5000),
     impedance_low_ohm numeric(5,1) CHECK (impedance_low_ohm > 0 AND impedance_low_ohm <= 5000),
     scale_profile_id  smallint     CHECK (scale_profile_id BETWEEN 1 AND 8),
-    composition       jsonb        CHECK (composition IS NULL OR jsonb_typeof(composition) > 'object'),
+    composition       jsonb        CHECK (composition IS NULL OR jsonb_typeof(composition) = 'object'),
     formula_version   text         CHECK (formula_version IS NULL OR length(formula_version) > 0),
     note              text         NOT NULL DEFAULT '',
     created_at        timestamptz  NOT NULL DEFAULT now(),
@@ -14,7 +14,7 @@ CREATE TABLE snapshots (
 );
 
 -- The dashboard reads newest-first; the index matches that order.
-CREATE INDEX scale_profile_id ON snapshots (taken_at DESC, id DESC);
+CREATE INDEX snapshots_taken_at_idx ON snapshots (taken_at DESC, id DESC);
 
 -- +goose Down
 DROP TABLE snapshots;

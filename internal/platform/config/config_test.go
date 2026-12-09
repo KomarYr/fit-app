@@ -150,7 +150,7 @@ func TestParseNeverEchoesDatabaseSecret(t *testing.T) {
 	cases := []string{
 		"mysql://fit:" + secret + "@localhost:5432/fit",
 		"postgres://fit:" + secret + "@",
-		"posgres://fit:" + secret + "@localhost:5432/%zz",
+		"postgres://fit:" + secret + "@localhost:5432/%zz",
 	}
 
 	for _, raw := range cases {
