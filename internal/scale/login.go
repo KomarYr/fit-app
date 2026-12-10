@@ -187,7 +187,7 @@ func receiveMultiframe(tr Link, id ID, d time.Duration) ([]byte, error) {
 	for range expected {
 		frame, err := tr.Wait(id, d)
 		if err != nil {
-			return nil, fmt.Errorf("multiframe waite error: %w", err)
+			return nil, fmt.Errorf("multiframe wait error: %w", err)
 		}
 		if len(frame) < 2 {
 			return nil, fmt.Errorf("frame is shorter than 2 bytes")

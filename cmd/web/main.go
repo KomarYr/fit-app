@@ -1,5 +1,6 @@
-// Command web is the composition root: it loads configuration, builds the
-// server, and waits for a signal. There is no business logic here.
+// Command web is the composition root: it loads configuration, opens the
+// database, builds the server, and waits for a signal. There is no business
+// logic here.
 package main
 
 import (
@@ -13,8 +14,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/KomarYr/fit-app/internal/database"
 	"github.com/KomarYr/fit-app/internal/platform/config"
 )
+
+// readyTimeout bounds a readiness probe. A probe that waits longer than the
+// platform's own timeout is a probe that lies.
+const readyTimeout = 2 * time.Second
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
@@ -30,17 +36,23 @@ func run() error {
 		return fmt.Errorf("config: %w", err)
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	db, err := database.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	defer db.Close()
+
 	server := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           newMux(),
+		Handler:           newMux(db),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	ln, err := net.Listen("tcp", server.Addr)
 	if err != nil {
@@ -69,12 +81,40 @@ func run() error {
 	return nil
 }
 
-func newMux() http.Handler {
+// pinger is the narrowest thing a readiness check needs. *pgxpool.Pool has
+// this method; the test fake has this method; neither type is named here.
+type pinger interface {
+	Ping(ctx context.Context) error
+}
+
+func newMux(db pinger) http.Handler {
 	mux := http.NewServeMux()
+
+	// Liveness: the process is up and serving. It deliberately does not touch
+	// the database. A database blip must not restart a healthy process.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
 		fmt.Fprintln(w, "ok")
 	})
+
+	// Readiness: this instance can serve requests that need the database.
+	// A failure here removes the instance from the load balancer; it does not
+	// restart it.
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), readyTimeout)
+		defer cancel()
+
+		if err := db.Ping(ctx); err != nil {
+			slog.Warn("web: not ready", "err", err)
+			http.Error(w, "not ready", http.StatusServiceUnavailable)
+			return
+		}
+
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		fmt.Fprintln(w, "ok")
+	})
+
 	return mux
 }

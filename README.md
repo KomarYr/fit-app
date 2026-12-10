@@ -5,24 +5,46 @@ Body composition tracker: MiScale S400 readings over web Bluetooth/WASM, a body 
 ## Stage status
 
 Phase 1: scale protocol spine (done).
-Phase 2: web skeleton in progress — one binary, one image, then a page.
+Phase 2: web skeleton in progress — one binary, one image, a database, then a page.
+
+## Database
+
+The binary requires `DATABASE_URL` and exits before listening when it is
+missing or malformed. Start a Postgres you can reach (Docker or a system
+install), then apply the migrations:
+
+    docker run -d --name fit-db -p 5432:5432 \
+      -e POSTGRES_USER=fit -e POSTGRES_PASSWORD=fit -e POSTGRES_DB=fit \
+      postgres:17-alpine
+
+    export DATABASE_URL='postgres://fit:fit@localhost:5432/fit?sslmode=disable'
+    ./scripts/migrate.sh
+
+Migrations are an operator step. The web binary never runs DDL, and
+`scripts/migrate.sh` runs a pinned goose version.
 
 ## Run it
 
     go run ./cmd/web
     curl -i localhost:3030/healthz
+    curl -i localhost:3030/readyz
 
-The binary reads `PORT` and `APP_ORIGIN` from the environment and fails fast
-on anything invalid. `.env.example` documents the local values; the binary
-never loads that file itself.
+The binary reads `PORT`, `APP_ORIGIN`, and `DATABASE_URL` from the environment
+and fails fast on anything invalid. `.env.example` documents the local values;
+the binary never loads that file itself. `/healthz` says the process is alive;
+`/readyz` also proves the database answers, and returns 503 when it does not.
 
 ## Container
 
     docker build --platform linux/amd64 -t fit-web:dev .
     docker run --rm --read-only -p 8080:8080 \
-      -e APP_ORIGIN=http://localhost:8080 fit-web:dev
+      -e APP_ORIGIN=http://localhost:8080 \
+      -e DATABASE_URL='postgres://fit:fit@host.docker.internal:5432/fit?sslmode=disable' \
+      fit-web:dev
     curl -i localhost:8080/healthz
+    curl -i localhost:8080/readyz
 
-The image is `linux/amd64`, runs as non-root on distroless, and listens on
-`PORT` (8080 in the image). The binary still reads `PORT` and `APP_ORIGIN`
-from the environment and fails fast on anything invalid.
+On Linux, add `--add-host=host.docker.internal:host-gateway` so the container
+can reach a database on the host. The image is `linux/amd64`, runs as non-root
+on distroless, and listens on `PORT` (8080 in the image). It contains no
+migrations: run `./scripts/migrate.sh` against the same database first.
