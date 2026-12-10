@@ -1,4 +1,6 @@
 #!/bin/bash
+# Apply the database migrations. This is an operator step, not a server task:
+# the web binary never runs DDL and never needs schema ownership.
 set -euo pipefail
 
 : "${DATABASE_URL:?DATABASE_URL is required}"

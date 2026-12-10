@@ -107,6 +107,9 @@ func encodeComposition(c *body.BodyComposition) ([]byte, error) {
 	return raw, nil
 }
 
+// nullIfZero turns the domain's "not present" sentinel into SQL NULL. A
+// negative value is passed through so the CHECK constraint rejects it instead
+// of the adapter silently discarding bad data.
 func nullIfZero[T comparable](v T) any {
 	var zero T
 	if v == zero {

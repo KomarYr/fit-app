@@ -1,5 +1,6 @@
-// Command web is the composition root: it loads configuration, builds the
-// database and server, and waits for a signal. There is no business logic here.
+// Command web is the composition root: it loads configuration, opens the
+// database, builds the server, and waits for a signal. There is no business
+// logic here.
 package main
 
 import (
@@ -80,7 +81,8 @@ func run() error {
 	return nil
 }
 
-// pinger is the narrowest thing a readiness check needs.
+// pinger is the narrowest thing a readiness check needs. *pgxpool.Pool has
+// this method; the test fake has this method; neither type is named here.
 type pinger interface {
 	Ping(ctx context.Context) error
 }
@@ -98,7 +100,7 @@ func newMux(db pinger) http.Handler {
 
 	// Readiness: this instance can serve requests that need the database.
 	// A failure here removes the instance from the load balancer; it does not
-	// restart it
+	// restart it.
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), readyTimeout)
 		defer cancel()

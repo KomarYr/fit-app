@@ -104,6 +104,11 @@ func TestParse(t *testing.T) {
 			wantErr: "APP_ORIGIN must not include a query or fragment",
 		},
 		{
+			name:    "database url is missing",
+			data:    map[string]string{"APP_ORIGIN": "http://localhost:3030"},
+			wantErr: "DATABASE_URL is required",
+		},
+		{
 			name:    "database url is empty",
 			data:    map[string]string{"APP_ORIGIN": "http://localhost:3030", "DATABASE_URL": ""},
 			wantErr: "DATABASE_URL is required",
@@ -144,6 +149,9 @@ func TestParse(t *testing.T) {
 	}
 }
 
+// TestParseNeverEchoesDatabaseSecret guards the rule that config errors are
+// safe to log. A DSN carries a password, so the error may name the variable
+// but must never quote the value.
 func TestParseNeverEchoesDatabaseSecret(t *testing.T) {
 	const secret = "sup3r-s3cret"
 
@@ -159,7 +167,7 @@ func TestParseNeverEchoesDatabaseSecret(t *testing.T) {
 			t.Fatalf("Parse(%q) error = nil, want error", raw)
 		}
 		if strings.Contains(err.Error(), secret) {
-			t.Fatalf("Parse(%q) error leaks the password:  %v", raw, err)
+			t.Fatalf("Parse(%q) error leaks the password: %v", raw, err)
 		}
 	}
 }

@@ -1,3 +1,6 @@
+// Package database owns the Postgres pool and the adapters that implement
+// domain store interfaces. It imports internal/body; internal/body never
+// imports it.
 package database
 
 import (
@@ -9,8 +12,8 @@ import (
 )
 
 const (
-	// maxConns keeps one inastanse from exhausting Postgres max_connections.
-	// The number fits "one web process + migrations + a little headroom"
+	// maxConns keeps one instance from exhausting Postgres max_connections.
+	// The number fits "one web process + migrations + a little headroom".
 	maxConns = 10
 
 	// pingTimeout bounds startup. A database that cannot answer in five
@@ -24,7 +27,7 @@ const (
 func Open(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
-		return nil, fmt.Errorf("parse databse URL: %w", err)
+		return nil, fmt.Errorf("parse database URL: %w", err)
 	}
 
 	cfg.MaxConns = maxConns
@@ -44,5 +47,6 @@ func Open(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 		pool.Close()
 		return nil, fmt.Errorf("ping: %w", err)
 	}
+
 	return pool, nil
 }

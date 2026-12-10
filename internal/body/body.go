@@ -15,15 +15,17 @@ type Snapshot struct {
 	ID              int64
 	TakenAt         time.Time
 	WeightKg        float64
-	ImpedanceOhm    float64 // 0 when absent
-	ImpedanceLowOhm float64 // 0 when absent
-	ScaleProfileID  int     // sacale slot 1-8; 0 for a manual entry
+	ImpedanceOhm    float64 // 0 when the reading did not include it
+	ImpedanceLowOhm float64 // 0 when the reading did not include it
+	ScaleProfileID  int     // scale slot 1–8; 0 for a manual entry
+
 	// Composition is the estimate calculated when the snapshot was saved.
 	// Keeping it here makes history immutable: changing the profile or the
 	// formulas later does not rewrite what the app told the user.
 	Composition    *BodyComposition
 	FormulaVersion string
-	Note           string
+
+	Note string
 }
 
 // Store persists snapshots.

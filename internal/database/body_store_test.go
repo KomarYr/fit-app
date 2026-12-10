@@ -146,13 +146,34 @@ func TestStoreSaveRejectsMismatchedComposition(t *testing.T) {
 	defer cancel()
 
 	composition := body.BodyComposition{BMI: 24.5}
-	_, err := store.Save(ctx, body.Snapshot{
-		TakenAt:     time.Now().UTC(),
-		WeightKg:    70,
-		Composition: &composition,
-	})
-	if err == nil {
-		t.Fatal("Save() error = nil, want composition/version mismatch")
+	cases := []struct {
+		name string
+		snap body.Snapshot
+	}{
+		{
+			name: "estimate without a version",
+			snap: body.Snapshot{
+				TakenAt:     time.Now().UTC(),
+				WeightKg:    70,
+				Composition: &composition,
+			},
+		},
+		{
+			name: "version without an estimate",
+			snap: body.Snapshot{
+				TakenAt:        time.Now().UTC(),
+				WeightKg:       70,
+				FormulaVersion: body.FormulaVersion,
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := store.Save(ctx, tc.snap); err == nil {
+				t.Fatal("Save() error = nil, want composition/version mismatch")
+			}
+		})
 	}
 }
 
@@ -175,18 +196,35 @@ func TestStoreSaveRejectsBadScaleProfile(t *testing.T) {
 	}
 }
 
-// TestProfileIsSingleton proves the profile table is a single row. The app
-// reads row 1; a second row would make “which profile?” ambiguous.
+// TestProfileIsSingleton proves the profile table holds one row. The app
+// inserts without an id and reads row 1; a second default insert or an
+// explicit id=2 would make “which profile?” ambiguous.
 func TestProfileIsSingleton(t *testing.T) {
 	pool := testPool(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	_, err := pool.Exec(ctx, `
+	if _, err := pool.Exec(ctx, `
+        INSERT INTO profile (sex, birth_date, height_cm)
+        VALUES ('m', '1990-01-01', 175)`); err != nil {
+		t.Fatalf("insert the default profile: %v", err)
+	}
+	t.Cleanup(func() {
+		if _, err := pool.Exec(context.Background(), "DELETE FROM profile WHERE id = 1"); err != nil {
+			t.Errorf("cleanup profile: %v", err)
+		}
+	})
+
+	if _, err := pool.Exec(ctx, `
+        INSERT INTO profile (sex, birth_date, height_cm)
+        VALUES ('f', '1992-02-02', 165)`); err == nil {
+		t.Fatal("second default profile insert succeeded, want a primary-key error")
+	}
+
+	if _, err := pool.Exec(ctx, `
         INSERT INTO profile (id, sex, birth_date, height_cm)
-        VALUES (2, 'm', '1990-01-01', 175)`)
-	if err == nil {
+        VALUES (2, 'm', '1990-01-01', 175)`); err == nil {
 		t.Fatal("insert profile id=2 succeeded, want singleton check to reject it")
 	}
 }

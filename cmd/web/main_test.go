@@ -46,6 +46,8 @@ func TestHealthzRejectsOtherMethods(t *testing.T) {
 	}
 }
 
+// TestHealthzDoesNotTouchTheDatabase pins the split: liveness must stay green
+// while the database is down, or a blip turns into a restart loop.
 func TestHealthzDoesNotTouchTheDatabase(t *testing.T) {
 	db := &fakePinger{err: errors.New("database is down")}
 	rec := httptest.NewRecorder()

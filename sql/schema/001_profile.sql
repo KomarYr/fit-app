@@ -1,6 +1,6 @@
 -- +goose Up
 CREATE TABLE profile (
-    id             smallint     PRIMARY KEY DEFAULT 1 CHECK (id =1),
+    id             smallint     PRIMARY KEY DEFAULT 1 CHECK (id = 1),
     sex            text         NOT NULL CHECK (sex IN ('m', 'f', 'x')),
     birth_date     date         NOT NULL,
     height_cm      smallint     NOT NULL CHECK (height_cm BETWEEN 30 AND 250),

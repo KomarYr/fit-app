@@ -11,8 +11,9 @@ import (
 
 // Config is everything the web binary needs to start.
 //
-// It holds no secrets today. When the database lands, DATABASE_URL joins it,
-// and this type must never be logged or rendered.
+// DatabaseURL carries the Postgres password, so a Config is a secret: never
+// log or render it, and Parse errors name the variable without echoing the
+// value.
 type Config struct {
 	Port        int
 	AppOrigin   string
@@ -31,7 +32,8 @@ func Load() (Config, error) {
 }
 
 // Parse validates a set of environment variables. It is pure: pass a map,
-// get a Config or an error naming the variable that is wrong.
+// get a Config or an error naming the variable that is wrong. DATABASE_URL
+// errors name the variable but never include the value.
 func Parse(env map[string]string) (Config, error) {
 	port, err := parsePort(valueOrDefault(env, "PORT", strconv.Itoa(defaultPort)))
 	if err != nil {
