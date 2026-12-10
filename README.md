@@ -48,3 +48,32 @@ On Linux, add `--add-host=host.docker.internal:host-gateway` so the container
 can reach a database on the host. The image is `linux/amd64`, runs as non-root
 on distroless, and listens on `PORT` (8080 in the image). It contains no
 migrations: run `./scripts/migrate.sh` against the same database first.
+
+## Compose: one command
+
+The recommended local path: one command starts the entire stack with Postgres,
+migrations, the web service, and Caddy as a reverse proxy.
+
+    # First time: copy the template and set a password
+    cp .env.example .env
+
+    # Start the stack: db, migrations, web, and Caddy
+    docker compose up
+
+    # In another terminal: verify the stack is ready
+    curl -k https://localhost/healthz
+    curl -k https://localhost/readyz
+
+    # Stop the stack (volumes persist)
+    docker compose down
+
+    # View logs
+    docker compose logs web
+    docker compose logs caddy
+
+    # Destroy everything and start fresh
+    docker compose down -v
+
+The `-k` flag ignores Caddy's self-signed TLS certificate (expected on
+localhost). The browser will show a warning the first time; that is normal for
+a local internal CA.
