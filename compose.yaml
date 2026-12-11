@@ -1,0 +1,73 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: fit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: fit
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fit"]
+      interval: 1s
+      timeout: 5s
+      retries: 10
+    networks:
+      - fitnet
+
+  migrate:
+    image: golang:1.27.2-alpine
+    working_dir: /app
+    command: ["sh", "./scripts/migrate.sh"]
+    volumes:
+      - .:/app:ro
+    environment:
+      DATABASE_URL: postgres://fit:${POSTGRES_PASSWORD}@db:5432/fit?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - fitnet
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - BUILDKIT_INLINE_CACHE=1
+    platform: linux/amd64
+    environment:
+      PORT: 8080
+      APP_ORIGIN: https://localhost
+      DATABASE_URL: postgres://fit:${POSTGRES_PASSWORD}@db:5432/fit?sslmode=disable
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - fitnet
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks:
+      - fitnet
+    depends_on:
+      - web
+
+volumes:
+  postgres-data:
+  caddy-data:
+
+networks:
+  fitnet:
+    driver: bridge
