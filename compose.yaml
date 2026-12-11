@@ -20,7 +20,8 @@ services:
     working_dir: /app
     command: ["sh", "./scripts/migrate.sh"]
     volumes:
-      - .:/app:ro
+      - ./scripts:/app/scripts:ro
+      - ./sql:/app/sql:ro
     environment:
       DATABASE_URL: postgres://fit:${POSTGRES_PASSWORD}@db:5432/fit?sslmode=disable
     depends_on:
@@ -38,7 +39,7 @@ services:
     platform: linux/amd64
     environment:
       PORT: 8080
-      APP_ORIGIN: https://localhost
+      APP_ORIGIN: https://${FIT_DOMAIN:-localhost}
       DATABASE_URL: postgres://fit:${POSTGRES_PASSWORD}@db:5432/fit?sslmode=disable
     depends_on:
       migrate:
@@ -56,6 +57,10 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    environment:
+      FIT_DOMAIN: ${FIT_DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+      ACME_CA: ${ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

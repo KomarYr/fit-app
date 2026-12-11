@@ -54,7 +54,7 @@ migrations: run `./scripts/migrate.sh` against the same database first.
 The recommended local path: one command starts the entire stack with Postgres,
 migrations, the web service, and Caddy as a reverse proxy.
 
-    # First time: copy the template and set a password
+    # First time: copy the template, set a password and ACME_EMAIL
     cp .env.example .env
 
     # Start the stack: db, migrations, web, and Caddy
@@ -77,3 +77,32 @@ migrations, the web service, and Caddy as a reverse proxy.
 The `-k` flag ignores Caddy's self-signed TLS certificate (expected on
 localhost). The browser will show a warning the first time; that is normal for
 a local internal CA.
+
+`ACME_EMAIL` is required by Compose even for localhost. Caddy's local CA ignores
+it; a real domain needs a mailbox you read.
+
+## Real domain
+
+`FIT_DOMAIN` names the public site. With a real domain, Caddy gets a Let's
+Encrypt certificate on first start, instead of its local CA. You need:
+
+- a DNS `A` record for `FIT_DOMAIN` pointing at the server's public IPv4 address;
+- inbound TCP 80 and 443 open (port 80 answers the HTTP-01 challenge);
+- `ACME_EMAIL` set to a mailbox you read.
+
+In `.env` on the server:
+
+    FIT_DOMAIN=fit.example.org
+    ACME_EMAIL=you@example.org
+    # First run only: staging issues untrusted certificates without
+    # production rate limits. Remove this line to use production.
+    ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory
+
+Then start the stack and check it from outside the server:
+
+    docker compose up -d
+    curl -sI http://fit.example.org | head -1
+    curl -s https://fit.example.org/readyz
+
+Port 80 redirects to HTTPS. Staging certificates are not trusted by browsers,
+so `curl` needs `-k` until you switch to production.

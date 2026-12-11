@@ -89,6 +89,16 @@ func TestParse(t *testing.T) {
 			wantErr: "APP_ORIGIN must include a host",
 		},
 		{
+			name:    "plain http is refused for a real host",
+			data:    map[string]string{"APP_ORIGIN": "http://fit.example.com"},
+			wantErr: "APP_ORIGIN must use https unless the host is localhost",
+		},
+		{
+			name:   "plain http is allowed for localhost",
+			data:   map[string]string{"APP_ORIGIN": "http://LOCALHOST:8080", "DATABASE_URL": testDatabaseURL},
+			expect: Config{Port: 3030, AppOrigin: "http://LOCALHOST:8080", DatabaseURL: testDatabaseURL},
+		},
+		{
 			name:    "origin has a path",
 			data:    map[string]string{"APP_ORIGIN": "https://fit.example.com/app"},
 			wantErr: "APP_ORIGIN must not include a path",

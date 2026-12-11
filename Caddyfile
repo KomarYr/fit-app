@@ -1,3 +1,8 @@
-localhost {
+{
+	email {$ACME_EMAIL}
+	acme_ca {$ACME_CA}
+}
+
+{$FIT_DOMAIN:localhost} {
 	reverse_proxy web:8080
 }
