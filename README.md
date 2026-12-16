@@ -54,7 +54,7 @@ migrations: run `./scripts/migrate.sh` against the same database first.
 The recommended local path: one command starts the entire stack with Postgres,
 migrations, the web service, and Caddy as a reverse proxy.
 
-    # First time: copy the template and set a password
+    # First time: copy the template, set a password and ACME_EMAIL
     cp .env.example .env
 
     # Start the stack: db, migrations, web, and Caddy
@@ -77,3 +77,65 @@ migrations, the web service, and Caddy as a reverse proxy.
 The `-k` flag ignores Caddy's self-signed TLS certificate (expected on
 localhost). The browser will show a warning the first time; that is normal for
 a local internal CA.
+
+`ACME_EMAIL` is required by Compose even for localhost. Caddy's local CA ignores
+it; a real domain needs a mailbox you read.
+
+## Real domain
+
+`FIT_DOMAIN` names the public site. With a real domain, Caddy gets a Let's
+Encrypt certificate on first start, instead of its local CA. You need:
+
+- a DNS `A` record for `FIT_DOMAIN` pointing at the server's public IPv4 address;
+- inbound TCP 80 and 443 open (port 80 answers the HTTP-01 challenge);
+- `ACME_EMAIL` set to a mailbox you read.
+
+In `.env` on the server:
+
+    FIT_DOMAIN=fit.example.org
+    ACME_EMAIL=you@example.org
+    # First run only: staging issues untrusted certificates without
+    # production rate limits. Remove this line to use production.
+    ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory
+
+Then start the stack and check it from outside the server:
+
+    docker compose up -d
+    curl -sI http://fit.example.org | head -1
+    curl -s https://fit.example.org/readyz
+
+Port 80 redirects to HTTPS. Staging certificates are not trusted by browsers,
+so `curl` needs `-k` until you switch to production.
+
+## Deploy on a VPS
+
+The server needs Docker Engine with the Compose plugin, an `A` record for
+`FIT_DOMAIN` pointing at its public IPv4 address, and inbound TCP 22, 80, and
+443. Keep `.env` on the server only (`chmod 600 .env`). Use a hex
+`POSTGRES_PASSWORD` (`openssl rand -hex 24`): it is interpolated into the
+database URL in `compose.yaml`, and hex needs no URL escaping.
+
+    git clone https://github.com/KomarYr/fit-app.git
+    cd fit-app
+    cp .env.example .env
+    chmod 600 .env
+    # edit .env: FIT_DOMAIN, ACME_EMAIL, POSTGRES_PASSWORD, and first-run ACME_CA
+    docker compose up -d --build
+    docker compose ps
+    docker compose logs migrate
+    docker compose logs caddy
+
+Verify from another machine (drop `-k` after switching from staging to
+production; see "Real domain" above):
+
+    curl -sI http://fit.example.org | head -1
+    curl -sk https://fit.example.org/readyz
+
+To update an existing checkout:
+
+    git pull --ff-only
+    docker compose up -d --build
+
+`db`, `web`, and `caddy` use `restart: unless-stopped`, so they come back
+after a host reboot or crash; `migrate` stays a one-shot job. Their container
+logs use the `json-file` driver, capped at 10 MB x 3 files per service.

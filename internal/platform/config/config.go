@@ -69,6 +69,9 @@ func parseOrigin(raw string) (string, error) {
 	if u.Host == "" {
 		return "", fmt.Errorf("APP_ORIGIN must include a host, got %q", raw)
 	}
+	if u.Scheme == "http" && !strings.EqualFold(u.Hostname(), "localhost") {
+		return "", fmt.Errorf("APP_ORIGIN must use https unless the host is localhost, got %q", raw)
+	}
 	if u.Path != "" && u.Path != "/" {
 		return "", fmt.Errorf("APP_ORIGIN must not include a path, got %q", raw)
 	}
