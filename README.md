@@ -106,3 +106,36 @@ Then start the stack and check it from outside the server:
 
 Port 80 redirects to HTTPS. Staging certificates are not trusted by browsers,
 so `curl` needs `-k` until you switch to production.
+
+## Deploy on a VPS
+
+The server needs Docker Engine with the Compose plugin, an `A` record for
+`FIT_DOMAIN` pointing at its public IPv4 address, and inbound TCP 22, 80, and
+443. Keep `.env` on the server only (`chmod 600 .env`). Use a hex
+`POSTGRES_PASSWORD` (`openssl rand -hex 24`): it is interpolated into the
+database URL in `compose.yaml`, and hex needs no URL escaping.
+
+    git clone https://github.com/KomarYr/fit-app.git
+    cd fit-app
+    cp .env.example .env
+    chmod 600 .env
+    # edit .env: FIT_DOMAIN, ACME_EMAIL, POSTGRES_PASSWORD, and first-run ACME_CA
+    docker compose up -d --build
+    docker compose ps
+    docker compose logs migrate
+    docker compose logs caddy
+
+Verify from another machine (drop `-k` after switching from staging to
+production; see "Real domain" above):
+
+    curl -sI http://fit.example.org | head -1
+    curl -sk https://fit.example.org/readyz
+
+To update an existing checkout:
+
+    git pull --ff-only
+    docker compose up -d --build
+
+`db`, `web`, and `caddy` use `restart: unless-stopped`, so they come back
+after a host reboot or crash; `migrate` stays a one-shot job. Their container
+logs use the `json-file` driver, capped at 10 MB x 3 files per service.

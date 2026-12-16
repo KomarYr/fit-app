@@ -1,6 +1,13 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: fit
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -12,6 +19,7 @@ services:
       interval: 1s
       timeout: 5s
       retries: 10
+    logging: *default-logging
     networks:
       - fitnet
 
@@ -37,6 +45,7 @@ services:
       args:
         - BUILDKIT_INLINE_CACHE=1
     platform: linux/amd64
+    restart: unless-stopped
     environment:
       PORT: 8080
       APP_ORIGIN: https://${FIT_DOMAIN:-localhost}
@@ -49,11 +58,13 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    logging: *default-logging
     networks:
       - fitnet
 
   caddy:
     image: caddy:2-alpine
+    restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
@@ -64,6 +75,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
+    logging: *default-logging
     networks:
       - fitnet
     depends_on:
