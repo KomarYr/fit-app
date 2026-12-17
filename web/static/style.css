@@ -39,6 +39,19 @@
         font-weight: 600;
     }
 
+    input[type="text"] {
+        font: inherit;
+        padding: .55rem .7rem;
+        border-radius: .5rem;
+        border: 1px solid #8886;
+        min-width: 18rem;
+    }
+
+    .ok {
+        color: #1f6f3f;
+        font-weight: 600;
+    }
+
     .card {
         border: 1px solid #8884;
         border-radius: .75rem;
