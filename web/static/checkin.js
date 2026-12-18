@@ -79,6 +79,7 @@
                 `impedance: ${reading.impOhm.toFixed(1)} ohm (low: ${reading.impLowOhm.toFixed(1)})\n` +
                 `profile: ${reading.profileID}\n` +
                 `time: ${when}`;
+            updateButtons();
         }
     }
 
