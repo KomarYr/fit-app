@@ -1,0 +1,38 @@
+{{define "checkin"}}{{template "document-start" .}}
+<h1>Check in</h1>
+<p class="lede">Connect the MiScale S400, step on it, and save the final reading.</p>
+
+<p id="unsupported" class="warn" hidden>
+    This browser has no Web Bluetooth. Use Chrome on Android or desktop.
+</p>
+
+<div class="row">
+    <label for="token">Scale token (24 hex characters)</label>
+    <input id="token" type="text" autocomplete="off" spellcheck="false" maxlength="24"
+        placeholder="00112233445566778899aabb" />
+</div>
+
+<div class="row">
+    <button id="connect" type="button" disabled>Connect scale</button>
+    <button id="disconnect" type="button" disabled>Disconnect</button>
+</div>
+<div class="row">Status: <span id="status">loading...</span></div>
+
+<div class="card">
+    <div id="weight">--.-<small> kg</small></div>
+    <div id="stable">no reading yet</div>
+</div>
+
+<div class="card">
+    <strong>Final reading</strong>
+    <pre id="final">none yet</pre>
+    <button id="save" type="button" disabled>Save reading</button>
+    <p id="saved" class="ok" hidden></p>
+</div>
+
+<pre id="log"></pre>
+
+<script src="/static/wasm_exec.js"></script>
+<script src="/static/scale-link.js"></script>
+<script src="/static/checkin.js"></script>
+{{template "document-end" .}}{{end}}

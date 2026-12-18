@@ -2,11 +2,6 @@
 
 Body composition tracker: MiScale S400 readings over web Bluetooth/WASM, a body photo evaluation, and a transparent progress score.
 
-## Stage status
-
-Phase 1: scale protocol spine (done).
-Phase 2: web skeleton in progress — one binary, one image, a database, then a page.
-
 ## Database
 
 The binary requires `DATABASE_URL` and exits before listening when it is
@@ -25,6 +20,7 @@ Migrations are an operator step. The web binary never runs DDL, and
 
 ## Run it
 
+    ./scripts/build-web-assets.sh
     go run ./cmd/web
     curl -i localhost:3030/healthz
     curl -i localhost:3030/readyz
@@ -33,6 +29,13 @@ The binary reads `PORT`, `APP_ORIGIN`, and `DATABASE_URL` from the environment
 and fails fast on anything invalid. `.env.example` documents the local values;
 the binary never loads that file itself. `/healthz` says the process is alive;
 `/readyz` also proves the database answers, and returns 503 when it does not.
+
+`build-web-assets.sh` generates `web/static/s400.wasm` and copies the matching
+`wasm_exec.js` from your Go toolchain; both are gitignored and embedded into the
+web binary at build time. The Dockerfile does the same inside the image build.
+Open `/checkin` in Chrome over HTTPS (Compose/Caddy), paste the scale's 24-hex
+token, connect, step on the scale, and press Save reading to store the snapshot.
+`/` redirects to `/checkin`.
 
 ## Container
 
