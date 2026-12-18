@@ -15,6 +15,7 @@ test/
 *.log
 coverage.out
 *.wasm
+web/static/wasm_exec.js
 
 # Editor and OS noise.
 .vscode
