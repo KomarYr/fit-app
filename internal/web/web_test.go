@@ -26,10 +26,24 @@ func (f *fakePinger) Ping(context.Context) error {
 }
 
 type fakeStore struct {
-	saved  body.Snapshot
-	calls  int
-	err    error
-	nextID int64
+	saved        body.Snapshot
+	calls        int
+	err          error
+	nextID       int64
+	profile      body.Profile
+	profileErr   error
+	profileCalls int
+}
+
+func (f *fakeStore) Profile(context.Context) (body.Profile, error) {
+	f.profileCalls++
+	if f.profileErr != nil {
+		return body.Profile{}, f.profileErr
+	}
+	if f.profile.Sex == "" {
+		return body.Profile{}, body.ErrProfileNotFound
+	}
+	return f.profile, nil
 }
 
 func (f *fakeStore) Save(_ context.Context, s body.Snapshot) (body.Snapshot, error) {
@@ -201,7 +215,14 @@ func TestStaticWASMContentType(t *testing.T) {
 }
 
 func TestSaveSnapshot(t *testing.T) {
-	store := &fakeStore{nextID: 7}
+	store := &fakeStore{
+		nextID: 7,
+		profile: body.Profile{
+			Sex:       body.Male,
+			BirthDate: time.Date(1990, time.January, 1, 0, 0, 0, 0, time.UTC),
+			HeightCm:  175,
+		},
+	}
 	handler := newTestHandler(t, &fakePinger{}, store)
 	bodyJSON := `{"taken_at":"2026-12-17T12:00:00Z","weight_kg":84.3,"impedance_ohm":512.4,"impedance_low_ohm":498.1,"scale_profile_id":3}`
 
@@ -211,6 +232,9 @@ func TestSaveSnapshot(t *testing.T) {
 	}
 	if store.calls != 1 {
 		t.Fatalf("store called %d times, want 1", store.calls)
+	}
+	if store.profileCalls != 1 {
+		t.Fatalf("profile store called %d times, want 1", store.profileCalls)
 	}
 	wantTime := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	if !store.saved.TakenAt.Equal(wantTime) {
@@ -225,9 +249,22 @@ func TestSaveSnapshot(t *testing.T) {
 	if store.saved.ScaleProfileID != 3 {
 		t.Errorf("saved ScaleProfileID = %d, want 3", store.saved.ScaleProfileID)
 	}
-	// Phase 3 has no profile store yet, so the first save records a raw reading.
-	if store.saved.Composition != nil || store.saved.FormulaVersion != "" {
-		t.Errorf("saved composition/version = %v/%q, want nil/empty", store.saved.Composition, store.saved.FormulaVersion)
+	wantComposition, err := body.Compute(84.3, 512.4, body.UserProfile{
+		Sex:      body.Male,
+		AgeYears: 36,
+		HeightCm: 175,
+	})
+	if err != nil {
+		t.Fatalf("Compute() error = %v", err)
+	}
+	if store.saved.Composition == nil {
+		t.Fatal("saved Composition = nil, want an estimate")
+	}
+	if *store.saved.Composition != wantComposition {
+		t.Errorf("saved Composition = %+v, want %+v", *store.saved.Composition, wantComposition)
+	}
+	if store.saved.FormulaVersion != body.FormulaVersion {
+		t.Errorf("saved FormulaVersion = %q, want %q", store.saved.FormulaVersion, body.FormulaVersion)
 	}
 
 	var got snapshotResponse
@@ -290,5 +327,68 @@ func TestNewFailsOnBadTemplates(t *testing.T) {
 	}
 	if _, err := New(&fakePinger{}, &fakeStore{}, fsys); err == nil {
 		t.Fatal("New() error = nil, want template parse error")
+	}
+}
+
+func TestSaveSnapshotWithoutEstimate(t *testing.T) {
+	profile := body.Profile{
+		Sex:       body.Male,
+		BirthDate: time.Date(1990, time.January, 1, 0, 0, 0, 0, time.UTC),
+		HeightCm:  175,
+	}
+	unspecified := profile
+	unspecified.Sex = body.Unspecified
+
+	tests := []struct {
+		name    string
+		profile *body.Profile
+		body    string
+	}{
+		{
+			name: "no profile yet",
+			body: `{"taken_at":"2026-12-17T12:00:00Z","weight_kg":84.3,"impedance_ohm":512.4,"scale_profile_id":3}`,
+		},
+		{
+			name:    "unspecified profile sex",
+			profile: &unspecified,
+			body:    `{"taken_at":"2026-12-17T12:00:00Z","weight_kg":84.3,"impedance_ohm":512.4,"scale_profile_id":3}`,
+		},
+		{
+			name:    "manual entry has no impedance",
+			profile: &profile,
+			body:    `{"taken_at":"2026-12-17T12:00:00Z","weight_kg":84.3}`,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{}
+			if tc.profile != nil {
+				store.profile = *tc.profile
+			}
+			rec := serve(newTestHandler(t, &fakePinger{}, store), http.MethodPost, "/snapshots", tc.body)
+			if rec.Code != http.StatusCreated {
+				t.Fatalf("status = %d, want %d; body %q", rec.Code, http.StatusCreated, rec.Body.String())
+			}
+			if store.saved.Composition != nil || store.saved.FormulaVersion != "" {
+				t.Errorf("saved composition/version = %v/%q, want nil/empty", store.saved.Composition, store.saved.FormulaVersion)
+			}
+		})
+	}
+}
+
+func TestSaveSnapshotProfileFailure(t *testing.T) {
+	store := &fakeStore{profileErr: errors.New("profile query failed")}
+	rec := serve(newTestHandler(t, &fakePinger{}, store), http.MethodPost, "/snapshots",
+		`{"taken_at":"2026-12-17T12:00:00Z","weight_kg":84.3,"impedance_ohm":512.4}`)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+	if store.calls != 0 {
+		t.Fatalf("Save called %d times, want 0", store.calls)
+	}
+	if strings.Contains(rec.Body.String(), "profile query failed") {
+		t.Fatalf("response leaks profile error: %q", rec.Body.String())
 	}
 }
