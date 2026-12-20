@@ -28,11 +28,12 @@ type Snapshot struct {
 	Note string
 }
 
-// Store persists snapshots.
+// Store persists the body module's records: snapshots and the single profile.
 //
 // The contract lives next to the domain: the Postgres adapter imports body,
 // not the other way round. A handler that needs one method may declare a
 // narrower interface of its own; this is the whole module's contract.
 type Store interface {
 	Save(ctx context.Context, s Snapshot) (Snapshot, error)
+	Profile(ctx context.Context) (Profile, error)
 }

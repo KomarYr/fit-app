@@ -6,19 +6,22 @@ import (
 	"fmt"
 
 	"github.com/KomarYr/fit-app/internal/body"
+	"github.com/KomarYr/fit-app/internal/database/sqlc"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Store is the Postgres adapter for body.Store.
+// Store is the Postgres adapter for body.Store. Hand-written queries use pool;
+// sqlc-generated query methods share the same pool through queries.
 type Store struct {
-	pool *pgxpool.Pool
+	pool    *pgxpool.Pool
+	queries *sqlc.Queries
 }
 
 var _ body.Store = (*Store)(nil)
 
 // New returns a store backed by pool.
 func New(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool}
+	return &Store{pool: pool, queries: sqlc.New(pool)}
 }
 
 const saveSQL = `
