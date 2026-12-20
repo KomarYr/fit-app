@@ -20,8 +20,9 @@ import (
 type Sex string
 
 const (
-	Male   Sex = "male"
-	Female Sex = "female"
+	Male        Sex = "male"
+	Female      Sex = "female"
+	Unspecified Sex = "x"
 )
 
 // UserProfile is the part of the user's profile a composition estimate needs.
