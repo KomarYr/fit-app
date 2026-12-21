@@ -33,6 +33,15 @@ type fakeStore struct {
 	profile      body.Profile
 	profileErr   error
 	profileCalls int
+
+	snapshots      []body.Snapshot
+	snapshotsErr   error
+	snapshotsCalls int
+	lastLimit      int
+
+	savedProfile      body.Profile
+	savedProfileCalls int
+	saveProfileErr    error
 }
 
 func (f *fakeStore) Profile(context.Context) (body.Profile, error) {
@@ -57,6 +66,28 @@ func (f *fakeStore) Save(_ context.Context, s body.Snapshot) (body.Snapshot, err
 	}
 	s.ID = f.nextID
 	return s, nil
+}
+
+func (f *fakeStore) Snapshots(_ context.Context, limit int) ([]body.Snapshot, error) {
+	f.snapshotsCalls++
+	f.lastLimit = limit
+	if f.snapshotsErr != nil {
+		return nil, f.snapshotsErr
+	}
+	if limit < len(f.snapshots) {
+		return f.snapshots[:limit], nil
+	}
+	return f.snapshots, nil
+}
+
+func (f *fakeStore) SaveProfile(_ context.Context, p body.Profile) error {
+	f.savedProfileCalls++
+	if f.saveProfileErr != nil {
+		return f.saveProfileErr
+	}
+	f.savedProfile = p
+	f.profile = p
+	return nil
 }
 
 func newTestHandler(t *testing.T, db pinger, store body.Store) http.Handler {

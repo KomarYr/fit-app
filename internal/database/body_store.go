@@ -90,11 +90,11 @@ func (s *Store) Save(ctx context.Context, snap body.Snapshot) (body.Snapshot, er
 		out.FormulaVersion = *formulaVersion
 	}
 	if storedCompose != nil {
-		var c body.BodyComposition
-		if err := json.Unmarshal(storedCompose, &c); err != nil {
+		c, err := decodeComposition(storedCompose)
+		if err != nil {
 			return body.Snapshot{}, fmt.Errorf("save snapshot: decode composition: %w", err)
 		}
-		out.Composition = &c
+		out.Composition = c
 	}
 	return out, nil
 }
@@ -108,6 +108,17 @@ func encodeComposition(c *body.BodyComposition) ([]byte, error) {
 		return nil, fmt.Errorf("save snapshot: encode composition: %w", err)
 	}
 	return raw, nil
+}
+
+func decodeComposition(raw []byte) (*body.BodyComposition, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	var c body.BodyComposition
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return nil, fmt.Errorf("decode composition: %w", err)
+	}
+	return &c, nil
 }
 
 // nullIfZero turns the domain's "not present" sentinel into SQL NULL. A
