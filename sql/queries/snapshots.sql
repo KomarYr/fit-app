@@ -3,7 +3,7 @@
 -- the rest are its BMI/estimate history. Columns are explicit so generated
 -- types stay stable when the table gains one.
 SELECT
-    id, 
+    id,
     taken_at,
     weight_kg,
     impedance_ohm,
@@ -14,4 +14,4 @@ SELECT
     note
 FROM snapshots
 ORDER BY taken_at DESC, id DESC
-LIMIT $1::bigint;  
+LIMIT $1::bigint;

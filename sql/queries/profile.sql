@@ -23,5 +23,5 @@ ON CONFLICT (id) DO UPDATE SET
     birth_date = EXCLUDED.birth_date,
     height_cm = EXCLUDED.height_cm,
     goal_direction = EXCLUDED.goal_direction,
-    updated_at = EXCLUDED.updated_at,
+    goal_weight_kg = EXCLUDED.goal_weight_kg,
     updated_at = now();

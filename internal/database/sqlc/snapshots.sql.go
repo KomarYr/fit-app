@@ -12,7 +12,7 @@ import (
 
 const listSnapshots = `-- name: ListSnapshots :many
 SELECT
-    id, 
+    id,
     taken_at,
     weight_kg,
     impedance_ohm,
