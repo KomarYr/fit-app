@@ -46,13 +46,36 @@ func (s *server) saveSnapshot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	saved, err := s.store.Save(r.Context(), body.Snapshot{
+	snap := body.Snapshot{
 		TakenAt:         req.TakenAt,
 		WeightKg:        req.WeightKg,
 		ImpedanceOhm:    req.ImpedanceOhm,
 		ImpedanceLowOhm: req.ImpedanceLowOhm,
 		ScaleProfileID:  req.ScaleProfileID,
-	})
+	}
+
+	// The composition is a labelled estimate computed once, at save time.
+	// It stays absent (and formula+version with it) when no profile exists,
+	// the profile sex is "x", or a manual entry has no impedance.
+	profile, err := s.store.Profile(r.Context())
+	switch {
+	case err == nil:
+		if composition, ok := body.Estimate(
+			snap.WeightKg, snap.ImpedanceOhm, snap.ImpedanceLowOhm,
+			profile, snap.TakenAt,
+		); ok {
+			snap.Composition = &composition
+			snap.FormulaVersion = body.FormulaVersion
+		}
+	case errors.Is(err, body.ErrProfileNotFound):
+		// Save reading without an estimate until a profile is set up.
+	default:
+		slog.Error("web: save snapshot", "err", err)
+		http.Error(w, "could not save snapshot", http.StatusInternalServerError)
+		return
+	}
+
+	saved, err := s.store.Save(r.Context(), snap)
 	if err != nil {
 		slog.Error("web: save snapshot", "err", err)
 		http.Error(w, "could not save snapshot", http.StatusInternalServerError)

@@ -2,6 +2,7 @@
 set -euo pipefail
 
 go mod tidy -diff
+sqlc diff
 go test -count=1 -cover -race -timeout 120s ./...
 gosec ./...
 test -z "$(gofmt -l .)"
