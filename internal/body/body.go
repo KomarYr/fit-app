@@ -35,5 +35,7 @@ type Snapshot struct {
 // narrower interface of its own; this is the whole module's contract.
 type Store interface {
 	Save(ctx context.Context, s Snapshot) (Snapshot, error)
+	Snapshots(ctx context.Context, limit int) ([]Snapshot, error)
 	Profile(ctx context.Context) (Profile, error)
+	SaveProfile(ctx context.Context, p Profile) error
 }
