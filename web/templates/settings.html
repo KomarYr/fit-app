@@ -1,0 +1,43 @@
+{{define "settings"}}{{template "document-start" .}}
+<h1>Profile settings</h1>
+<p class="lede">The single profile row that new readings use to compute BMI and the body-composition estimate. Saved
+    snapshots keep the estimate they were saved with.</p>
+
+{{if .Saved}}<p class="ok">Profile saved.</p>{{end}}
+{{if .Error}}<p class="warn">{{.Error}}</p>{{end}}
+
+<form method="post" action="/settings">
+    <div class="field">
+        <label for="sex">Sex</label>
+        <select id="sex" name="sex" required>
+            <option value="" {{if not .Form.Sex}}selected{{end}}>Choose...</option>
+            <option value="male" {{if eq .Form.Sex "male" }}selected{{end}}>Male</option>
+            <option value="female" {{if eq .Form.Sex "female" }}selected{{end}}>Female</option>
+            <option value="x" {{if eq .Form.Sex "x" }}selected{{end}}>Unspecified (no estimate)</option>
+        </select>
+    </div>
+    <div class="field">
+        <label for="birth_date">Birth date</label>
+        <input id="birth_date" name="birth_date" type="date" value="{{.Form.BirthDate}}" required />
+    </div>
+    <div class="field">
+        <label for="height_cm">Height (cm)</label>
+        <input id="height_cm" name="height_cm" type="number" min="30" max="250" value="{{.Form.HeightCm}}" required />
+    </div>
+    <div class="field">
+        <label for="goal_direction">Goal direction</label>
+        <select id="goal_direction" name="goal_direction">
+            <option value="maintain" {{if eq .Form.GoalDirection "maintain" }}selected{{end}}>Maintain</option>
+            <option value="lose" {{if eq .Form.GoalDirection "lose" }}selected{{end}}>Lose</option>
+            <option value="gain" {{if eq .Form.GoalDirection "gain" }}selected{{end}}>Gain</option>
+        </select>
+    </div>
+    <div class="field">
+        <label for="goal_weight_kg">Goal weight (kg)</label>
+        <input id="goal_weight_kg" name="goal_weight_kg" type="number" step="0.1" min="0.1" max="500"
+            value="{{.Form.GoalWeightKg}}" />
+        <span class="muted">Optional; leave empty to keep unset.</span>
+    </div>
+    <button type="submit">Save profile</button>
+</form>
+{{template "document-end" .}}{{end}}

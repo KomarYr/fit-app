@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/KomarYr/fit-app/internal/body"
+	"github.com/KomarYr/fit-app/internal/database/sqlc"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -27,6 +28,37 @@ func (s *Store) Profile(ctx context.Context) (body.Profile, error) {
 		GoalDirection: row.GoalDirection,
 		GoalWeightKg:  row.GoalWeightKg,
 	}, nil
+}
+
+// SaveProfile creates or replaces the singleton profile row. It maps domain
+// sex values back to storage codes and passes the optional goal weight through;
+// a failed constraint is wrapped, never hidden.
+func (s *Store) SaveProfile(ctx context.Context, p body.Profile) error {
+	err := s.queries.UpsertProfile(ctx, sqlc.UpsertProfileParams{
+		Sex:           profileSexCode(p.Sex),
+		BirthDate:     p.BirthDate,
+		HeightCm:      p.HeightCm,
+		GoalDirection: p.GoalDirection,
+		GoalWeightKg:  p.GoalWeightKg,
+	})
+	if err != nil {
+		return fmt.Errorf("save profile: %w", err)
+	}
+	return nil
+}
+
+// profileSexCode is the write-side inverse of profileSex. An unknown domain
+// value maps to x: stored, but the estimate stays unavailable rather than
+// guessed.
+func profileSexCode(sex body.Sex) string {
+	switch sex {
+	case body.Male:
+		return "m"
+	case body.Female:
+		return "f"
+	default:
+		return "x"
+	}
 }
 
 // profileSex turns the schema's compact codes (m, f, x) into domain values.

@@ -77,9 +77,11 @@ func New(db pinger, store body.Store, assets fs.FS) (http.Handler, error) {
 		fmt.Fprintln(w, "ok")
 	})
 
-	mux.Handle("GET /{$}", http.RedirectHandler("/checkin", http.StatusSeeOther))
+	mux.HandleFunc("GET /{$}", s.dashboard)
 	mux.HandleFunc("GET /checkin", s.checkin)
 	mux.HandleFunc("POST /snapshots", s.saveSnapshot)
+	mux.HandleFunc("GET /settings", s.settingsPage)
+	mux.HandleFunc("POST /settings", s.saveSettings)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", staticFiles(staticFS)))
 
 	return mux, nil

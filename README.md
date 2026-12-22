@@ -33,9 +33,10 @@ the binary never loads that file itself. `/healthz` says the process is alive;
 `build-web-assets.sh` generates `web/static/s400.wasm` and copies the matching
 `wasm_exec.js` from your Go toolchain; both are gitignored and embedded into the
 web binary at build time. The Dockerfile does the same inside the image build.
-Open `/checkin` in Chrome over HTTPS (Compose/Caddy), paste the scale's 24-hex
-token, connect, step on the scale, and press Save reading to store the snapshot.
-`/` redirects to `/checkin`.
+Open `/` for the dashboard, `/checkin` in Chrome over HTTPS (Compose/Caddy)
+to connect the S400 and save a reading, and `/settings` to set the profile
+(sex, birth date, height, goal) that new estimates use. `/settings` must be
+saved before a reading gets a non-NULL composition estimate.
 
 ## Container
 
