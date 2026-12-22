@@ -59,7 +59,7 @@ func (s *server) saveSettings(w http.ResponseWriter, r *http.Request) {
 
 	profile, form, err := profileFromForm(r)
 	if err != nil {
-		s.render(w, r, http.StatusBadGateway, "settings", settingsData{
+		s.render(w, r, http.StatusBadRequest, "settings", settingsData{
 			Title: "Settings",
 			Form:  form,
 			Error: err.Error(),
@@ -97,7 +97,7 @@ func profileFromForm(r *http.Request) (body.Profile, settingsForm, error) {
 		return body.Profile{}, form, errors.New("sex must be male, female or x")
 	}
 
-	birthDate, err := time.Parse("2026-01-02", form.BirthDate)
+	birthDate, err := time.Parse("2006-01-02", form.BirthDate)
 	if err != nil {
 		return body.Profile{}, form, errors.New("birth_date must be a date like 1990-01-01")
 	}
@@ -120,7 +120,7 @@ func profileFromForm(r *http.Request) (body.Profile, settingsForm, error) {
 	if form.GoalWeightKg != "" {
 		goal, err := strconv.ParseFloat(form.GoalWeightKg, 64)
 		if err != nil || math.IsNaN(goal) || math.IsInf(goal, 0) || goal <= 0 || goal > 500 {
-			return body.Profile{}, form, errors.New("goal_weight_kg must be empty or greater than 0 and most 500")
+			return body.Profile{}, form, errors.New("goal_weight_kg must be empty or greater than 0 and at most 500")
 		}
 		profile.GoalWeightKg = &goal
 	}
@@ -131,7 +131,7 @@ func profileFromForm(r *http.Request) (body.Profile, settingsForm, error) {
 func formFromProfile(p body.Profile) settingsForm {
 	form := settingsForm{
 		Sex:           string(p.Sex),
-		BirthDate:     p.BirthDate.Format("2026-01-02"),
+		BirthDate:     p.BirthDate.Format("2006-01-02"),
 		HeightCm:      strconv.Itoa(p.HeightCm),
 		GoalDirection: p.GoalDirection,
 	}
