@@ -27,11 +27,11 @@ func New(pool *pgxpool.Pool) *Store {
 const saveSQL = `
 INSERT INTO snapshots (
 	taken_at, weight_kg, impedance_ohm, impedance_low_ohm,
-	scale_profile_id, composition, formula_version, note
+	scale_profile_id, composition, formula_version, note, score, score_parts
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING id, taken_at, weight_kg, impedance_ohm, impedance_low_ohm,
-	scale_profile_id, composition, formula_version, note`
+	scale_profile_id, composition, formula_version, note, score, score_parts`
 
 // Save inserts s and returns it as Postgres stored it: the id is set, nullable
 // columns come back as zero values, and numeric columns carry their declared
@@ -46,12 +46,35 @@ func (s *Store) Save(ctx context.Context, snap body.Snapshot) (body.Snapshot, er
 	}
 
 	var (
+		scoreValue *int
+		scoreParts []byte
+	)
+	if snap.Score != nil {
+		if snap.Score.Total < 0 || snap.Score.Total > 100 {
+			return body.Snapshot{}, fmt.Errorf("save snapshot: score %d outside 0-100", snap.Score.Total)
+		}
+		parts := snap.Score.Parts
+		if snap.Score.Total != parts.Range+parts.Trend+parts.Consistency {
+			return body.Snapshot{}, fmt.Errorf("save snapshot: score total %d does not equal parts sum", snap.Score.Total)
+		}
+		encoded, err := encodeScoreParts(parts)
+		if err != nil {
+			return body.Snapshot{}, err
+		}
+		total := snap.Score.Total
+		scoreValue = &total
+		scoreParts = encoded
+	}
+
+	var (
 		out            body.Snapshot
 		impedance      *float64
 		impedanceLow   *float64
 		scaleProfileID *int
 		storedCompose  []byte
 		formulaVersion *string
+		storedScore    *int
+		storedParts    []byte
 	)
 	err = s.pool.QueryRow(ctx, saveSQL,
 		snap.TakenAt,
@@ -62,6 +85,8 @@ func (s *Store) Save(ctx context.Context, snap body.Snapshot) (body.Snapshot, er
 		composition,
 		nullIfEmpty(snap.FormulaVersion),
 		snap.Note,
+		scoreValue,
+		scoreParts,
 	).Scan(
 		&out.ID,
 		&out.TakenAt,
@@ -72,6 +97,8 @@ func (s *Store) Save(ctx context.Context, snap body.Snapshot) (body.Snapshot, er
 		&storedCompose,
 		&formulaVersion,
 		&out.Note,
+		&storedScore,
+		&storedParts,
 	)
 	if err != nil {
 		return body.Snapshot{}, fmt.Errorf("save snapshot: %w", err)
@@ -97,6 +124,22 @@ func (s *Store) Save(ctx context.Context, snap body.Snapshot) (body.Snapshot, er
 		out.Composition = c
 	}
 	return out, nil
+}
+
+func encodeScoreParts(p body.ScoreParts) ([]byte, error) {
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return nil, fmt.Errorf("save snapshot: encode score parts: %w", err)
+	}
+	return raw, nil
+}
+
+func decodeScoreParts(raw []byte) (body.ScoreParts, error) {
+	var p body.ScoreParts
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return body.ScoreParts{}, fmt.Errorf("decode score parts: %w", err)
+	}
+	return p, nil
 }
 
 func encodeComposition(c *body.BodyComposition) ([]byte, error) {

@@ -25,6 +25,10 @@ type Snapshot struct {
 	Composition    *BodyComposition
 	FormulaVersion string
 
+	// Score is computed once at save time. Nil when no profile exited;
+	// Score and its parts are stored together or not at all.
+	Score *ScoreResult
+
 	Note string
 }
 

@@ -25,6 +25,17 @@ func (s *Store) Snapshots(ctx context.Context, limit int) ([]body.Snapshot, erro
 		if err != nil {
 			return nil, fmt.Errorf("list snapshots: id %d: %w", row.ID, err)
 		}
+		if (row.Score == nil) != (len(row.ScoreParts) == 0) {
+			return nil, fmt.Errorf("list snapshots: id %d: %w", row.ID, err)
+		}
+		var score *body.ScoreResult
+		if row.Score != nil {
+			parts, err := decodeScoreParts(row.ScoreParts)
+			if err != nil {
+				return nil, fmt.Errorf("list snapshots: id %d: %w", row.ID, err)
+			}
+			score = &body.ScoreResult{Total: *row.Score, Parts: parts}
+		}
 		out = append(out, body.Snapshot{
 			ID:              row.ID,
 			TakenAt:         row.TakenAt,
@@ -34,6 +45,7 @@ func (s *Store) Snapshots(ctx context.Context, limit int) ([]body.Snapshot, erro
 			ScaleProfileID:  valueOrZero(row.ScaleProfileID),
 			Composition:     composition,
 			FormulaVersion:  valueOrZero(row.FormulaVersion),
+			Score:           score,
 			Note:            row.Note,
 		})
 	}

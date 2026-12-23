@@ -11,6 +11,11 @@ import (
 	"github.com/KomarYr/fit-app/internal/body"
 )
 
+// scoreHistoryLimit bounds how many prior snapshots the save path gives Score.
+// 28 days at three readings a day fits inside it; the candidate reading is
+// appended to the slice, not fetched back from the store.
+const scoreHistoryLimit = 100
+
 func (s *server) checkin(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, "checkin", pageData{Title: "Check in"})
 }
@@ -67,6 +72,15 @@ func (s *server) saveSnapshot(w http.ResponseWriter, r *http.Request) {
 			snap.Composition = &composition
 			snap.FormulaVersion = body.FormulaVersion
 		}
+		recent, err := s.store.Snapshots(r.Context(), scoreHistoryLimit)
+		if err != nil {
+			slog.Error("web: save snapshot", "err", err)
+			http.Error(w, "could not save snapshot", http.StatusInternalServerError)
+			return
+		}
+		recent = append(recent, snap)
+		score := body.Score(profile, recent, snap.TakenAt)
+		snap.Score = &score
 	case errors.Is(err, body.ErrProfileNotFound):
 		// Save reading without an estimate until a profile is set up.
 	default:
