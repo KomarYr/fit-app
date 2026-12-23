@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// ScoreResult is the stored progress score for the one snapshot. Total is always
-// Parts.Range + Parts.Trend + Parts.Consistency
+// ScoreResult is the stored progress score for one snapshot. Total is always
+// Parts.Range + Parts.Trend + Parts.Consistency.
 type ScoreResult struct {
 	Total int
 	Parts ScoreParts

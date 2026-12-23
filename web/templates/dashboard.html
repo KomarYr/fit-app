@@ -36,6 +36,21 @@
     {{else}}
     <p class="muted">No composition estimate stored for this reading.</p>
     {{end}}
+    {{if .Score}}
+    <div class="score-block">
+        <div class="score">{{.Score.Total}}</div>
+        <div class="muted">
+            {{if ge .Score.Total 80}}on track{{else if ge .Score.Total 60}}steady{{else if ge .Score.Total 40}}drifting{{else}}needs attention{{end}}
+        </div>
+        <ul class="score-parts">
+            <li>Range: {{.Score.Parts.Range}}</li>
+            <li>Trend: {{.Score.Parts.Trend}}{{if .Score.Parts.TrendSparse}} — not enough data{{end}}</li>
+            <li>Consistency: {{.Score.Parts.Consistency}}</li>
+        </ul>
+    </div>
+    {{else}}
+    <p class="muted">No score stored for this reading.</p>
+    {{end}}
 </div>
 {{else}}
 <p>No snapshots saved yet. <a href="/checkin">Check in</a> to save your first reading.</p>
@@ -51,6 +66,7 @@
             <th>BMI</th>
             <th>Body fat</th>
             <th>Estimate</th>
+            <th>Score</th>
         </tr>
     </thead>
     <tbody>
@@ -66,6 +82,11 @@
             <td>—</td>
             <td>—</td>
             <td class="muted">no estimate</td>
+            {{end}}
+            {{if .Score}}
+            <td>{{.Score.Total}}</td>
+            {{else}}
+            <td>—</td>
             {{end}}
         </tr>
         {{end}}

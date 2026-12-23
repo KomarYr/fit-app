@@ -123,6 +123,16 @@ func (s *Store) Save(ctx context.Context, snap body.Snapshot) (body.Snapshot, er
 		}
 		out.Composition = c
 	}
+	if (storedScore == nil) != (storedParts == nil) {
+		return body.Snapshot{}, fmt.Errorf("save snapshot: score and score parts must be set together")
+	}
+	if storedScore != nil {
+		parts, err := decodeScoreParts(storedParts)
+		if err != nil {
+			return body.Snapshot{}, fmt.Errorf("save snapshot: %w", err)
+		}
+		out.Score = &body.ScoreResult{Total: *storedScore, Parts: parts}
+	}
 	return out, nil
 }
 

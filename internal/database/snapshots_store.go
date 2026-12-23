@@ -26,7 +26,7 @@ func (s *Store) Snapshots(ctx context.Context, limit int) ([]body.Snapshot, erro
 			return nil, fmt.Errorf("list snapshots: id %d: %w", row.ID, err)
 		}
 		if (row.Score == nil) != (len(row.ScoreParts) == 0) {
-			return nil, fmt.Errorf("list snapshots: id %d: %w", row.ID, err)
+			return nil, fmt.Errorf("list snapshots: id %d: score and score parts must be set together", row.ID)
 		}
 		var score *body.ScoreResult
 		if row.Score != nil {
