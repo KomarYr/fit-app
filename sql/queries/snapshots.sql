@@ -11,7 +11,9 @@ SELECT
     scale_profile_id,
     composition,
     formula_version,
-    note
+    note, 
+    score,
+    score_parts
 FROM snapshots
 ORDER BY taken_at DESC, id DESC
 LIMIT $1::bigint;

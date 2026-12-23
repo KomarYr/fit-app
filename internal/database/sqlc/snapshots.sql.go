@@ -20,7 +20,9 @@ SELECT
     scale_profile_id,
     composition,
     formula_version,
-    note
+    note, 
+    score,
+    score_parts
 FROM snapshots
 ORDER BY taken_at DESC, id DESC
 LIMIT $1::bigint
@@ -36,6 +38,8 @@ type ListSnapshotsRow struct {
 	Composition     []byte
 	FormulaVersion  *string
 	Note            string
+	Score           *int
+	ScoreParts      []byte
 }
 
 // The dashboard reads newest-first: the first row is the latest snapshot and
@@ -60,6 +64,8 @@ func (q *Queries) ListSnapshots(ctx context.Context, dollar_1 int64) ([]ListSnap
 			&i.Composition,
 			&i.FormulaVersion,
 			&i.Note,
+			&i.Score,
+			&i.ScoreParts,
 		); err != nil {
 			return nil, err
 		}
