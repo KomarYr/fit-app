@@ -818,3 +818,214 @@ func TestSettingsProfileFailure(t *testing.T) {
 		t.Fatalf("response leaks store error: %q", rec.Body.String())
 	}
 }
+
+func TestSaveSnapshotStoresScore(t *testing.T) {
+	profile := body.Profile{
+		Sex:           body.Male,
+		BirthDate:     time.Date(1990, time.January, 1, 0, 0, 0, 0, time.UTC),
+		HeightCm:      200,
+		GoalDirection: "lose",
+	}
+	history := []body.Snapshot{
+		{TakenAt: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC), WeightKg: 82},
+		{TakenAt: time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), WeightKg: 81},
+		{TakenAt: time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC), WeightKg: 80},
+	}
+	store := &fakeStore{profile: profile, snapshots: history}
+	handler := newTestHandler(t, &fakePinger{}, store)
+	bodyJSON := `{"taken_at":"2026-12-22T12:00:00Z","weight_kg":79.5}`
+
+	rec := serve(handler, http.MethodPost, "/snapshots", bodyJSON)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want %d; body %q", rec.Code, http.StatusCreated, rec.Body.String())
+	}
+	if store.snapshotsCalls != 1 {
+		t.Fatalf("Snapshots called %d times, want 1", store.snapshotsCalls)
+	}
+	if store.lastLimit != scoreHistoryLimit {
+		t.Fatalf("Snapshots limit = %d, want %d", store.lastLimit, scoreHistoryLimit)
+	}
+	if store.saved.Score == nil {
+		t.Fatal("saved Score = nil, want computed score")
+	}
+	want := body.Score(profile, append(history, store.saved), store.saved.TakenAt)
+	if *store.saved.Score != want {
+		t.Errorf("saved Score = %+v, want %+v", *store.saved.Score, want)
+	}
+}
+
+func TestSaveSnapshotScoresWithoutEstimate(t *testing.T) {
+	store := &fakeStore{profile: body.Profile{
+		Sex:           body.Unspecified,
+		BirthDate:     time.Date(1990, time.January, 1, 0, 0, 0, 0, time.UTC),
+		HeightCm:      175,
+		GoalDirection: "maintain",
+	}}
+	rec := serve(newTestHandler(t, &fakePinger{}, store), http.MethodPost, "/snapshots",
+		`{"taken_at":"2026-12-22T12:00:00Z","weight_kg":84.3}`)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want %d; body %q", rec.Code, http.StatusCreated, rec.Body.String())
+	}
+	if store.saved.Composition != nil || store.saved.FormulaVersion != "" {
+		t.Errorf("saved composition/version = %v/%q, want nil/empty", store.saved.Composition, store.saved.FormulaVersion)
+	}
+	if store.saved.Score == nil {
+		t.Fatal("saved Score = nil, want score even without composition")
+	}
+}
+
+func TestSaveSnapshotWithoutProfileStoresNoScore(t *testing.T) {
+	store := &fakeStore{}
+	rec := serve(newTestHandler(t, &fakePinger{}, store), http.MethodPost, "/snapshots",
+		`{"taken_at":"2026-12-22T12:00:00Z","weight_kg":84.3}`)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want %d; body %q", rec.Code, http.StatusCreated, rec.Body.String())
+	}
+	if store.saved.Score != nil {
+		t.Errorf("saved Score = %+v, want nil", *store.saved.Score)
+	}
+	if store.snapshotsCalls != 0 {
+		t.Errorf("Snapshots called %d times without profile, want 0", store.snapshotsCalls)
+	}
+}
+
+func TestSaveSnapshotScoreHistoryError(t *testing.T) {
+	store := &fakeStore{
+		profile: body.Profile{
+			Sex:           body.Male,
+			BirthDate:     time.Date(1990, time.January, 1, 0, 0, 0, 0, time.UTC),
+			HeightCm:      175,
+			GoalDirection: "maintain",
+		},
+		snapshotsErr: errors.New("history exploded"),
+	}
+	rec := serve(newTestHandler(t, &fakePinger{}, store), http.MethodPost, "/snapshots",
+		`{"taken_at":"2026-12-22T12:00:00Z","weight_kg":84.3}`)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+	if store.calls != 0 {
+		t.Fatalf("Save called %d times, want 0", store.calls)
+	}
+	if strings.Contains(rec.Body.String(), "history exploded") {
+		t.Fatalf("response leaks history error: %q", rec.Body.String())
+	}
+}
+
+func TestDashboardShowsStoredScore(t *testing.T) {
+	score := body.ScoreResult{
+		Total: 85,
+		Parts: body.ScoreParts{Range: 50, Trend: 20, Consistency: 15},
+	}
+	store := &fakeStore{
+		profile: body.Profile{Sex: body.Male, HeightCm: 175},
+		snapshots: []body.Snapshot{
+			{TakenAt: time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC), WeightKg: 84.3, Score: &score},
+		},
+	}
+	rec := serve(newTestHandler(t, &fakePinger{}, store), http.MethodGet, "/", "")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	page := rec.Body.String()
+	for _, want := range []string{
+		"85",
+		"on track",
+		"Range: 50",
+		"Trend: 20",
+		"Consistency: 15",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page missing %q", want)
+		}
+	}
+}
+
+func TestDashboardScoreBands(t *testing.T) {
+	tests := []struct {
+		total int
+		want  string
+	}{
+		{total: 80, want: "on track"},
+		{total: 79, want: "steady"},
+		{total: 60, want: "steady"},
+		{total: 59, want: "drifting"},
+		{total: 40, want: "drifting"},
+		{total: 39, want: "needs attention"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.want, func(t *testing.T) {
+			score := body.ScoreResult{Total: tc.total, Parts: body.ScoreParts{Range: 50, Trend: 20, Consistency: 10}}
+			store := &fakeStore{
+				profile: body.Profile{Sex: body.Male, HeightCm: 175},
+				snapshots: []body.Snapshot{
+					{TakenAt: time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC), WeightKg: 84.3, Score: &score},
+				},
+			}
+			page := serve(newTestHandler(t, &fakePinger{}, store), http.MethodGet, "/", "").Body.String()
+			if !strings.Contains(page, tc.want) {
+				t.Errorf("page missing band %q", tc.want)
+			}
+		})
+	}
+}
+
+func TestDashboardShowsSparseTrend(t *testing.T) {
+	score := body.ScoreResult{
+		Total: 60,
+		Parts: body.ScoreParts{Range: 40, Trend: 15, Consistency: 5, TrendSparse: true},
+	}
+	store := &fakeStore{
+		profile: body.Profile{Sex: body.Male, HeightCm: 175},
+		snapshots: []body.Snapshot{
+			{TakenAt: time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC), WeightKg: 84.3, Score: &score},
+		},
+	}
+	page := serve(newTestHandler(t, &fakePinger{}, store), http.MethodGet, "/", "").Body.String()
+	for _, want := range []string{"60", "not enough data", "Range: 40", "Trend: 15", "Consistency: 5"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page missing %q", want)
+		}
+	}
+}
+
+func TestDashboardScoreUnavailable(t *testing.T) {
+	composition := body.BodyComposition{BMI: 27.5, FatPercent: 28}
+	tests := []struct {
+		name string
+		snap body.Snapshot
+	}{
+		{
+			name: "nil score and nil composition",
+			snap: body.Snapshot{TakenAt: time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC), WeightKg: 84.3},
+		},
+		{
+			name: "nil score with composition",
+			snap: body.Snapshot{
+				TakenAt:        time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC),
+				WeightKg:       84.3,
+				Composition:    &composition,
+				FormulaVersion: body.FormulaVersion,
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{
+				profile:   body.Profile{Sex: body.Male, HeightCm: 175},
+				snapshots: []body.Snapshot{tc.snap},
+			}
+			page := serve(newTestHandler(t, &fakePinger{}, store), http.MethodGet, "/", "").Body.String()
+			if !strings.Contains(page, "No score stored for this reading.") {
+				t.Error("page missing unavailable-score message")
+			}
+			if !strings.Contains(page, "<td>—</td>") {
+				t.Error("history missing em dash for nil score")
+			}
+		})
+	}
+}

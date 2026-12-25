@@ -147,3 +147,14 @@
     .warn {
         color: #b00020;
     }
+
+    .score {
+        font-size: 2rem;
+        font-weight: 600;
+    }
+
+    .score-parts {
+        list-style: none;
+        padding: 0;
+        margin: .5rem 0 0;
+    }
