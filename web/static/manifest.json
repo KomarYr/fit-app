@@ -2,7 +2,7 @@
     "name": "Body Composition",
     "short_name": "Body",
     "description": "Stay on top of your fitness goals with simple, private body composition tracking. Sync your MiScale S400 data and keep your progress safely stored in your browser.",
-    "start_url": "/checkin",
+    "start_url": "/",
     "scope": "/",
     "theme_color": "#eeffee",
     "background_color": "#eeffee",
