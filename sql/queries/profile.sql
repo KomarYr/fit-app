@@ -8,7 +8,8 @@ SELECT
     height_cm,
     goal_direction,
     goal_weight_kg,
-    updated_at
+    updated_at,
+    timezone
 FROM profile
 WHERE id = 1;
 
@@ -16,12 +17,13 @@ WHERE id = 1;
 -- The settings form replaces the singleton row. id = 1 is the only valid id;
 -- updated_at is refreshed on both insert and replace.
 INSERT INTO profile (
-    id, sex, birth_date, height_cm, goal_direction, goal_weight_kg
-) VALUES (1, $1, $2, $3, $4, $5)
+    id, sex, birth_date, height_cm, goal_direction, goal_weight_kg, timezone
+) VALUES (1, $1, $2, $3, $4, $5, $6)
 ON CONFLICT (id) DO UPDATE SET
     sex = EXCLUDED.sex,
     birth_date = EXCLUDED.birth_date,
     height_cm = EXCLUDED.height_cm,
     goal_direction = EXCLUDED.goal_direction,
     goal_weight_kg = EXCLUDED.goal_weight_kg,
+    timezone = EXCLUDED.timezone,
     updated_at = now();

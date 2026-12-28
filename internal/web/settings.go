@@ -18,6 +18,7 @@ type settingsForm struct {
 	HeightCm      string
 	GoalDirection string
 	GoalWeightKg  string
+	Timezone      string
 }
 
 type settingsData struct {
@@ -41,7 +42,7 @@ func (s *server) settingsPage(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, body.ErrProfileNotFound):
 		s.render(w, r, http.StatusOK, "settings", settingsData{
 			Title: "Settings",
-			Form:  settingsForm{GoalDirection: "maintain"},
+			Form:  settingsForm{GoalDirection: "maintain", Timezone: "UTC"},
 			Saved: saved,
 		})
 	default:
@@ -87,6 +88,12 @@ func profileFromForm(r *http.Request) (body.Profile, settingsForm, error) {
 		HeightCm:      strings.TrimSpace(r.PostForm.Get("height_cm")),
 		GoalDirection: strings.TrimSpace(r.PostForm.Get("goal_direction")),
 		GoalWeightKg:  strings.TrimSpace(r.PostForm.Get("goal_weight_kg")),
+		Timezone:      strings.TrimSpace(r.PostForm.Get("timezone")),
+	}
+	// Older forms sent no timezone field; keep them on the schema default. An
+	// explicitly empty timezone is rejected below.
+	if _, ok := r.PostForm["timezone"]; !ok {
+		form.Timezone = "UTC"
 	}
 	profile := body.Profile{
 		Sex:           body.Sex(form.Sex),
@@ -125,15 +132,25 @@ func profileFromForm(r *http.Request) (body.Profile, settingsForm, error) {
 		profile.GoalWeightKg = &goal
 	}
 
+	if _, err := body.LoadTimezone(form.Timezone); err != nil {
+		return body.Profile{}, form, errors.New("timezone must be a valid IANA timezone such as UTC or America/New_York")
+	}
+	profile.Timezone = form.Timezone
+
 	return profile, form, nil
 }
 
 func formFromProfile(p body.Profile) settingsForm {
+	timezone := p.Timezone
+	if timezone == "" {
+		timezone = "UTC"
+	}
 	form := settingsForm{
 		Sex:           string(p.Sex),
 		BirthDate:     p.BirthDate.Format("2006-01-02"),
 		HeightCm:      strconv.Itoa(p.HeightCm),
 		GoalDirection: p.GoalDirection,
+		Timezone:      timezone,
 	}
 	if p.GoalWeightKg != nil {
 		form.GoalWeightKg = strconv.FormatFloat(*p.GoalWeightKg, 'f', -1, 64)

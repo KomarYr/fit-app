@@ -25,6 +25,11 @@
         <input id="height_cm" name="height_cm" type="number" min="30" max="250" value="{{.Form.HeightCm}}" required />
     </div>
     <div class="field">
+        <label for="timezone">Timezone</label>
+        <input id="timezone" name="timezone" type="text" value="{{.Form.Timezone}}" required />
+        <span class="muted">IANA timezone name, for example UTC or America/New_York.</span>
+    </div>
+    <div class="field">
         <label for="goal_direction">Goal direction</label>
         <select id="goal_direction" name="goal_direction">
             <option value="maintain" {{if eq .Form.GoalDirection "maintain" }}selected{{end}}>Maintain</option>

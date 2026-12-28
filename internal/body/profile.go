@@ -18,6 +18,7 @@ type Profile struct {
 	HeightCm      int
 	GoalDirection string
 	GoalWeightKg  *float64
+	Timezone      string
 }
 
 // Estimate builds the composition estimate for a reading and profile at the

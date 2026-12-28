@@ -5,6 +5,7 @@
 SELECT
     id,
     taken_at,
+    week_start,
     weight_kg,
     impedance_ohm,
     impedance_low_ohm,

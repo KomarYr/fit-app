@@ -36,9 +36,13 @@ func (s *Store) Snapshots(ctx context.Context, limit int) ([]body.Snapshot, erro
 			}
 			score = &body.ScoreResult{Total: *row.Score, Parts: parts}
 		}
+		if err := body.ValidateWeekStart(row.WeekStart); err != nil {
+			return nil, fmt.Errorf("list snapshots: id %d: %w", row.ID, err)
+		}
 		out = append(out, body.Snapshot{
 			ID:              row.ID,
 			TakenAt:         row.TakenAt,
+			WeekStart:       row.WeekStart,
 			WeightKg:        row.WeightKg,
 			ImpedanceOhm:    valueOrZero(row.ImpedanceOhm),
 			ImpedanceLowOhm: valueOrZero(row.ImpedanceLowOhm),

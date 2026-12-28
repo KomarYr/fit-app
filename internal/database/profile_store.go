@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/KomarYr/fit-app/internal/body"
 	"github.com/KomarYr/fit-app/internal/database/sqlc"
@@ -27,6 +28,7 @@ func (s *Store) Profile(ctx context.Context) (body.Profile, error) {
 		HeightCm:      row.HeightCm,
 		GoalDirection: row.GoalDirection,
 		GoalWeightKg:  row.GoalWeightKg,
+		Timezone:      row.Timezone,
 	}, nil
 }
 
@@ -34,12 +36,20 @@ func (s *Store) Profile(ctx context.Context) (body.Profile, error) {
 // sex values back to storage codes and passes the optional goal weight through;
 // a failed constraint is wrapped, never hidden.
 func (s *Store) SaveProfile(ctx context.Context, p body.Profile) error {
+	timezone := strings.TrimSpace(p.Timezone)
+	if timezone == "" {
+		timezone = "UTC"
+	}
+	if _, err := body.LoadTimezone(timezone); err != nil {
+		return fmt.Errorf("save profile: %w", err)
+	}
 	err := s.queries.UpsertProfile(ctx, sqlc.UpsertProfileParams{
 		Sex:           profileSexCode(p.Sex),
 		BirthDate:     p.BirthDate,
 		HeightCm:      p.HeightCm,
 		GoalDirection: p.GoalDirection,
 		GoalWeightKg:  p.GoalWeightKg,
+		Timezone:      timezone,
 	})
 	if err != nil {
 		return fmt.Errorf("save profile: %w", err)
