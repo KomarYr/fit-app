@@ -18,7 +18,8 @@ SELECT
     height_cm,
     goal_direction,
     goal_weight_kg,
-    updated_at
+    updated_at, 
+    timezone
 FROM profile
 WHERE id = 1
 `
@@ -36,20 +37,22 @@ func (q *Queries) GetProfile(ctx context.Context) (Profile, error) {
 		&i.GoalDirection,
 		&i.GoalWeightKg,
 		&i.UpdatedAt,
+		&i.Timezone,
 	)
 	return i, err
 }
 
 const upsertProfile = `-- name: UpsertProfile :exec
 INSERT INTO profile (
-    id, sex, birth_date, height_cm, goal_direction, goal_weight_kg
-) VALUES (1, $1, $2, $3, $4, $5)
+    id, sex, birth_date, height_cm, goal_direction, goal_weight_kg, timezone
+) VALUES (1, $1, $2, $3, $4, $5, $6)
 ON CONFLICT (id) DO UPDATE SET
     sex = EXCLUDED.sex,
     birth_date = EXCLUDED.birth_date,
     height_cm = EXCLUDED.height_cm,
     goal_direction = EXCLUDED.goal_direction,
     goal_weight_kg = EXCLUDED.goal_weight_kg,
+    timezone = EXCLUDED.timezone,
     updated_at = now()
 `
 
@@ -59,6 +62,7 @@ type UpsertProfileParams struct {
 	HeightCm      int
 	GoalDirection string
 	GoalWeightKg  *float64
+	Timezone      string
 }
 
 // The settings form replaces the singleton row. id = 1 is the only valid id;
@@ -70,6 +74,7 @@ func (q *Queries) UpsertProfile(ctx context.Context, arg UpsertProfileParams) er
 		arg.HeightCm,
 		arg.GoalDirection,
 		arg.GoalWeightKg,
+		arg.Timezone,
 	)
 	return err
 }

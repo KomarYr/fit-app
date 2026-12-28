@@ -16,4 +16,5 @@ type Profile struct {
 	GoalDirection string
 	GoalWeightKg  *float64
 	UpdatedAt     time.Time
+	Timezone      string
 }
