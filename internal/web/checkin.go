@@ -65,6 +65,17 @@ func (s *server) saveSnapshot(w http.ResponseWriter, r *http.Request) {
 	profile, err := s.store.Profile(r.Context())
 	switch {
 	case err == nil:
+		timezone := profile.Timezone
+		if timezone == "" {
+			timezone = "UTC"
+		}
+		loc, err := body.LoadTimezone(timezone)
+		if err != nil {
+			slog.Error("web: save snapshot", "err", err)
+			http.Error(w, "could not save snapshot", http.StatusInternalServerError)
+			return
+		}
+		snap.WeekStart = body.WeekStart(snap.TakenAt, loc)
 		if composition, ok := body.Estimate(
 			snap.WeightKg, snap.ImpedanceOhm, snap.ImpedanceLowOhm,
 			profile, snap.TakenAt,
@@ -82,7 +93,9 @@ func (s *server) saveSnapshot(w http.ResponseWriter, r *http.Request) {
 		score := body.Score(profile, recent, snap.TakenAt)
 		snap.Score = &score
 	case errors.Is(err, body.ErrProfileNotFound):
-		// Save reading without an estimate until a profile is set up.
+		// Save reading without an estimate until a profile is set up; UTC is
+		// the profile timezone fallback for the stored week key.
+		snap.WeekStart = body.WeekStart(snap.TakenAt, time.UTC)
 	default:
 		slog.Error("web: save snapshot", "err", err)
 		http.Error(w, "could not save snapshot", http.StatusInternalServerError)

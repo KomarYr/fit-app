@@ -14,6 +14,7 @@ const listSnapshots = `-- name: ListSnapshots :many
 SELECT
     id,
     taken_at,
+    week_start,
     weight_kg,
     impedance_ohm,
     impedance_low_ohm,
@@ -31,6 +32,7 @@ LIMIT $1::bigint
 type ListSnapshotsRow struct {
 	ID              int64
 	TakenAt         time.Time
+	WeekStart       time.Time
 	WeightKg        float64
 	ImpedanceOhm    *float64
 	ImpedanceLowOhm *float64
@@ -57,6 +59,7 @@ func (q *Queries) ListSnapshots(ctx context.Context, dollar_1 int64) ([]ListSnap
 		if err := rows.Scan(
 			&i.ID,
 			&i.TakenAt,
+			&i.WeekStart,
 			&i.WeightKg,
 			&i.ImpedanceOhm,
 			&i.ImpedanceLowOhm,

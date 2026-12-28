@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/KomarYr/fit-app/internal/body"
 	"github.com/KomarYr/fit-app/internal/database/sqlc"
@@ -26,17 +27,30 @@ func New(pool *pgxpool.Pool) *Store {
 
 const saveSQL = `
 INSERT INTO snapshots (
-	taken_at, weight_kg, impedance_ohm, impedance_low_ohm,
+	taken_at, week_start, weight_kg, impedance_ohm, impedance_low_ohm,
 	scale_profile_id, composition, formula_version, note, score, score_parts
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, taken_at, weight_kg, impedance_ohm, impedance_low_ohm,
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, taken_at, week_start, weight_kg, impedance_ohm, impedance_low_ohm,
 	scale_profile_id, composition, formula_version, note, score, score_parts`
 
 // Save inserts s and returns it as Postgres stored it: the id is set, nullable
 // columns come back as zero values, and numeric columns carry their declared
 // 0.1 resolution.
 func (s *Store) Save(ctx context.Context, snap body.Snapshot) (body.Snapshot, error) {
+	weekStart := snap.WeekStart
+	if weekStart.IsZero() {
+		if snap.TakenAt.IsZero() {
+			return body.Snapshot{}, fmt.Errorf("save snapshot: week_start or taken_at is required")
+		}
+		weekStart = body.WeekStart(snap.TakenAt, time.UTC)
+	}
+	if err := body.ValidateWeekStart(weekStart); err != nil {
+		return body.Snapshot{}, fmt.Errorf("save snapshot: %w", err)
+	}
+	year, month, day := weekStart.Date()
+	weekStart = time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+
 	composition, err := encodeComposition(snap.Composition)
 	if err != nil {
 		return body.Snapshot{}, err
@@ -78,6 +92,7 @@ func (s *Store) Save(ctx context.Context, snap body.Snapshot) (body.Snapshot, er
 	)
 	err = s.pool.QueryRow(ctx, saveSQL,
 		snap.TakenAt,
+		weekStart,
 		snap.WeightKg,
 		nullIfZero(snap.ImpedanceOhm),
 		nullIfZero(snap.ImpedanceLowOhm),
@@ -90,6 +105,7 @@ func (s *Store) Save(ctx context.Context, snap body.Snapshot) (body.Snapshot, er
 	).Scan(
 		&out.ID,
 		&out.TakenAt,
+		&out.WeekStart,
 		&out.WeightKg,
 		&impedance,
 		&impedanceLow,

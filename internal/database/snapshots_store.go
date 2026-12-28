@@ -39,6 +39,7 @@ func (s *Store) Snapshots(ctx context.Context, limit int) ([]body.Snapshot, erro
 		out = append(out, body.Snapshot{
 			ID:              row.ID,
 			TakenAt:         row.TakenAt,
+			WeekStart:       row.WeekStart,
 			WeightKg:        row.WeightKg,
 			ImpedanceOhm:    valueOrZero(row.ImpedanceOhm),
 			ImpedanceLowOhm: valueOrZero(row.ImpedanceLowOhm),
