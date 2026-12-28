@@ -42,7 +42,7 @@ func (s *server) settingsPage(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, body.ErrProfileNotFound):
 		s.render(w, r, http.StatusOK, "settings", settingsData{
 			Title: "Settings",
-			Form:  settingsForm{GoalDirection: "maintain"},
+			Form:  settingsForm{GoalDirection: "maintain", Timezone: "UTC"},
 			Saved: saved,
 		})
 	default:
@@ -90,7 +90,7 @@ func profileFromForm(r *http.Request) (body.Profile, settingsForm, error) {
 		GoalWeightKg:  strings.TrimSpace(r.PostForm.Get("goal_weight_kg")),
 		Timezone:      strings.TrimSpace(r.PostForm.Get("timezone")),
 	}
-	// Older forms sent no timezone field; keep them on schema default. An
+	// Older forms sent no timezone field; keep them on the schema default. An
 	// explicitly empty timezone is rejected below.
 	if _, ok := r.PostForm["timezone"]; !ok {
 		form.Timezone = "UTC"

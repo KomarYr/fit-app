@@ -12,8 +12,8 @@ import (
 // resolution; the store keeps that resolution instead of widening it into
 // binary float noise.
 type Snapshot struct {
-	ID              int64
-	TakenAt         time.Time
+	ID      int64
+	TakenAt time.Time
 	// WeekStart is the Monday date of the profile-timezone week containing
 	// TakenAt, stored as a date-only UTC time.Time. It is computed at save time
 	// so changing the profile timezone later never moves old snapshots.

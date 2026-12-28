@@ -31,4 +31,3 @@ ALTER TABLE snapshots
 
 ALTER TABLE profile
     DROP COLUMN timezone;
-    

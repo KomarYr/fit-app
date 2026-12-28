@@ -96,19 +96,19 @@ func TestStoreRejectsOneSidedScorePair(t *testing.T) {
 	}{
 		{
 			name: "score without parts",
-			sql:  "INSERT INTO snapshots (taken_at, weight_kg, score) VALUES (now(), 70, 50)",
+			sql:  "INSERT INTO snapshots (taken_at, week_start, weight_kg, score) VALUES (now(), '2026-12-21', 70, 50)",
 		},
 		{
 			name: "parts without score",
-			sql:  "INSERT INTO snapshots (taken_at, weight_kg, score_parts) VALUES (now(), 70, '{\"range\":10}'::jsonb)",
+			sql:  "INSERT INTO snapshots (taken_at, week_start, weight_kg, score_parts) VALUES (now(), '2026-12-21', 70, '{\"range\":10}'::jsonb)",
 		},
 		{
 			name: "score over 100",
-			sql:  "INSERT INTO snapshots (taken_at, weight_kg, score, score_parts) VALUES (now(), 70, 101, '{}'::jsonb)",
+			sql:  "INSERT INTO snapshots (taken_at, week_start, weight_kg, score, score_parts) VALUES (now(), '2026-12-21', 70, 101, '{}'::jsonb)",
 		},
 		{
 			name: "parts not an object",
-			sql:  "INSERT INTO snapshots (taken_at, weight_kg, score, score_parts) VALUES (now(), 70, 50, '[]'::jsonb)",
+			sql:  "INSERT INTO snapshots (taken_at, week_start, weight_kg, score, score_parts) VALUES (now(), '2026-12-21', 70, 50, '[]'::jsonb)",
 		},
 	}
 	for _, tc := range tests {

@@ -8,7 +8,7 @@ SELECT
     height_cm,
     goal_direction,
     goal_weight_kg,
-    updated_at, 
+    updated_at,
     timezone
 FROM profile
 WHERE id = 1;
