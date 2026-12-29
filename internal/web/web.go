@@ -79,6 +79,8 @@ func New(db pinger, store body.Store, assets fs.FS) (http.Handler, error) {
 
 	mux.HandleFunc("GET /{$}", s.dashboard)
 	mux.HandleFunc("GET /checkin", s.checkin)
+	mux.HandleFunc("GET /checkins/{week}", s.checkinWeek)
+	mux.HandleFunc("POST /checkins/{week}/tape", s.saveTape)
 	mux.HandleFunc("POST /snapshots", s.saveSnapshot)
 	mux.HandleFunc("GET /settings", s.settingsPage)
 	mux.HandleFunc("POST /settings", s.saveSettings)

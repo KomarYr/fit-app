@@ -18,3 +18,18 @@ type Profile struct {
 	UpdatedAt     time.Time
 	Timezone      string
 }
+
+type TapeMeasurement struct {
+	ID             int64
+	WeekStart      time.Time
+	MeasuredOn     time.Time
+	NeckCm         float64
+	WaistCm        float64
+	HipCm          *float64
+	FormulaSex     *string
+	HeightCmUsed   *int
+	FormulaVersion *string
+	BodyFatPct     *float64
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}

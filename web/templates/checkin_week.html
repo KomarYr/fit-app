@@ -1,0 +1,42 @@
+{{define "checkin_week"}}{{template "document-start" .}}
+<h1>Week of {{.WeekStart}}</h1>
+<p class="lede">U.S. Navy tape estimate from raw circumference measurements stored for this Monday–Sunday week.
+    Saving again updates this week's row.</p>
+
+{{if .Error}}<p class="warn">{{.Error}}</p>{{end}}
+
+<form method="post" action="/checkins/{{.WeekStart}}/tape">
+    <div class="field">
+        <label for="measured_on">Measured on</label>
+        <input id="measured_on" name="measured_on" type="date" value="{{.Form.MeasuredOn}}" required />
+    </div>
+    <div class="field">
+        <label for="neck_cm">Neck (cm)</label>
+        <input id="neck_cm" name="neck_cm" type="number" step="0.1" min="0.1" max="300" value="{{.Form.NeckCm}}"
+            required />
+    </div>
+    <div class="field">
+        <label for="waist_cm">Waist (cm)</label>
+        <input id="waist_cm" name="waist_cm" type="number" step="0.1" min="0.1" max="300" value="{{.Form.WaistCm}}"
+            required />
+    </div>
+    <div class="field">
+        <label for="hip_cm">Hip (cm)</label>
+        <input id="hip_cm" name="hip_cm" type="number" step="0.1" min="0.1" max="300" value="{{.Form.HipCm}}" />
+        <span class="muted">Optional for men; required for a female Navy estimate.</span>
+    </div>
+    <button type="submit">Save tape</button>
+</form>
+
+<h2>Navy tape estimate</h2>
+{{if .Estimate}}
+<div class="card">
+    <div id="tape-body-fat">{{printf "%.1f" .Estimate.BodyFatPct}}%</div>
+    <p class="muted">Estimate only, not a medical measurement. Frozen formula <code>{{.Estimate.FormulaVersion}}</code>,
+        height used {{.Estimate.HeightCmUsed}} cm, sex used {{.Estimate.FormulaSex}}.</p>
+</div>
+{{else}}
+<p class="muted">Navy estimate unavailable for this week. Raw tape measurements are stored without an estimate when
+    the profile sex/height or formula inputs cannot produce one.</p>
+{{end}}
+{{template "document-end" .}}{{end}}
