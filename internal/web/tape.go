@@ -38,7 +38,7 @@ func (s *server) checkinWeek(w http.ResponseWriter, r *http.Request) {
 	}
 	weekName := weekStart.Format("2006-01-02")
 	data := checkinWeekData{
-		Title:     "Checkin",
+		Title:     "Check in",
 		WeekStart: weekName,
 	}
 
@@ -166,7 +166,9 @@ func tapeFromForm(r *http.Request, weekStart time.Time) (body.TapeMeasurement, t
 	}
 	measuredOn, err := time.Parse("2006-01-02", form.MeasuredOn)
 	if err != nil || measuredOn.IsZero() {
-		return body.TapeMeasurement{}, form, errors.New("measured_on must be date like 2026-12-21")
+		return body.TapeMeasurement{},
+			form,
+			errors.New("measured_on must be a date like 2026-12-21")
 	}
 	tape.MeasuredOn = measuredOn
 
@@ -200,7 +202,11 @@ func parseTapeCm(raw, field string) (float64, error) {
 	value, err := strconv.ParseFloat(raw, 64)
 	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) ||
 		value < body.MinTapeCircumferenceCm || value > body.MaxTapeCircumferenceCm {
-		return 0, fmt.Errorf("%s must be a number from %.1f to %.0f", field, body.MinTapeCircumferenceCm, body.MaxTapeCircumferenceCm)
+		return 0, fmt.Errorf(
+			"%s must be a number from %.1f to %.0f",
+			field,
+			body.MinTapeCircumferenceCm,
+			body.MaxTapeCircumferenceCm)
 	}
 	return value, nil
 }
