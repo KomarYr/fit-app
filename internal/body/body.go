@@ -36,7 +36,8 @@ type Snapshot struct {
 	Note string
 }
 
-// Store persists the body module's records: snapshots and the single profile.
+// Store persists the body module's records: snapshots and the single profile and
+// one tape measurement per Monday week.
 //
 // The contract lives next to the domain: the Postgres adapter imports body,
 // not the other way round. A handler that needs one method may declare a
@@ -46,4 +47,6 @@ type Store interface {
 	Snapshots(ctx context.Context, limit int) ([]Snapshot, error)
 	Profile(ctx context.Context) (Profile, error)
 	SaveProfile(ctx context.Context, p Profile) error
+	Tape(ctx context.Context, weekStart time.Time) (TapeMeasurement, error)
+	SaveTape(ctx context.Context, tape TapeMeasurement) (TapeMeasurement, error)
 }
