@@ -11,7 +11,7 @@ CREATE TABLE
         height_cm_used smallint CHECK (height_cm_used BETWEEN 30 AND 250),
         formula_version text CHECK (
             formula_version IS NULL
-            OR lenght(formula_version) > 0
+            OR length(formula_version) > 0
         ),
         body_fat_pct numeric(4, 1) CHECK (body_fat_pct BETWEEN 2 AND 80),
         created_at timestamptz NOT NULL DEFAULT now(),
